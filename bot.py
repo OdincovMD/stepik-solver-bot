@@ -30,6 +30,16 @@ def count_today(state, day):
     return sum(x.get("date") == day and x.get("verified") is True for x in state["solved"].values())
 
 
+def daily_authorized(state, account, model_digest, target, task_types):
+    marker = state.get("daily_authorization", {})
+    return (marker.get("version") == 1 and marker.get("account") == account
+            and marker.get("model_digest") == model_digest and marker.get("target") == target
+            and marker.get("scope_policy") == "own_enrolled_courses"
+            and marker.get("task_types") == sorted(task_types or SUPPORTED)
+            and marker.get("authorization_source") == "daily_request_after_verified_target"
+            and len(set(marker.get("proof_submissions", []))) >= target)
+
+
 def full_score(result):
     from decimal import Decimal, InvalidOperation
     try:
@@ -239,7 +249,7 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
         max_candidates=100, max_steps=10000, max_runtime=39600, guard_seconds=1200,
         expected_user=None, canary=False, require_canary=False, model_digest=None, recover_only=False, check_model=False,
         trial=False, require_trial=False, course_ids=None, candidate_step_ids=None, resume_generation=False,
-        retry_wrong=False, use_lesson_context=False, resume_review=False):
+        retry_wrong=False, use_lesson_context=False, resume_review=False, task_types=None):
     if (resume_generation or retry_wrong) and (dry_run or not canary or not course_ids or len(course_ids) != 1
                               or candidate_step_ids is None or len(candidate_step_ids) != 1):
         raise ValueError("generation_retry_requires_exact_canary_scope")
@@ -260,6 +270,9 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
               "mode": "dry_run" if dry_run else ("reconcile" if recover_only else ("canary" if canary else ("trial" if trial else "submit"))),
               "target": target, "accepted": 0, "candidates": 0, "submissions_sent": 0,
               "scanned": 0, "items": [], "stop_reason": "inventory_exhausted"}
+    if task_types is not None and (not task_types or not set(task_types) <= SUPPORTED):
+        raise ValueError("invalid_selected_task_types")
+    report["selected_task_types"] = sorted(task_types or SUPPORTED)
     day = report["utc_day"]
     state = None
     account_checked = False
@@ -321,7 +334,7 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                     tested = state.get("trial", {})
                     if tested.get("account") != account or tested.get("model_digest") != model_digest or len(tested.get("steps", {})) < 3:
                         raise RuntimeError("three_verified_trial_solutions_required")
-                    if not marker.get("user_verified"):
+                    if not marker.get("user_verified") and not daily_authorized(state, account, model_digest, target, task_types):
                         raise RuntimeError("user_canary_verification_required")
             if not dry_run and count_today(state, day) >= target:
                 report["stop_reason"] = "target_reached"
@@ -346,7 +359,16 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                 api.read_progress = inventory_progress
                 if hasattr(api, "prepare_inventory"):
                     report["history_inventory"] = api.prepare_inventory()
-            for step, course in api.steps(courses):
+            # Completed audit IDs only narrow reads. Sections, units and lesson
+            # membership remain fresh, as do candidate progress/history checks.
+            if isinstance(api, Stepik) and candidate_step_ids is not None:
+                active_ids = {sid for sid in candidate_step_ids
+                    if str(sid) not in state["solved"] and str(sid) not in state.get("legacy_solved", {})
+                    and (resume_generation or retry_wrong or state["attempted"].get(str(sid)) != day)}
+                source = api.steps(courses, step_ids=active_ids)
+            else:
+                source = api.steps(courses)
+            for step, course in source:
                 if time.monotonic() - started >= max_runtime:
                     report["stop_reason"] = "runtime_limit"
                     break
@@ -371,6 +393,9 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                 report["items"].append(item)
                 if candidate_step_ids is not None and step["id"] not in candidate_step_ids:
                     item["reason"] = "not_in_completed_audit"
+                    continue
+                if task_types is not None and item["type"] not in task_types:
+                    item["reason"] = "task_type_not_selected"
                     continue
                 # Include solved steps: their history can establish real accepted
                 # verdict/reply shapes before any fresh attempt is created.
@@ -437,10 +462,11 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                         item["reused_attempt"] = True
                     else:
                         job = {"phase": "creating", "day": day, "course": course["id"],
-                               "canary": canary, "trial": trial, "model_digest": model_digest}
-                        if retry_wrong:
+                               "canary": canary, "trial": trial, "model_digest": model_digest, "type": item["type"]}
+                        if sid in state["jobs"]:
                             import copy
-                            state.setdefault("job_history", {}).setdefault(sid, []).append(copy.deepcopy(retry_previous))
+                            state.setdefault("job_history", {}).setdefault(sid, []).append(copy.deepcopy(state["jobs"][sid]))
+                        if retry_wrong:
                             job.update(wrong_retries=retry_previous.get("wrong_retries", 0) + 1,
                                        retry_of=retry_previous["submission_id"])
                         state["jobs"][sid] = job
@@ -487,6 +513,9 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                     confirm(api, state, sid, job)
                     item["reason"] = job["reason"]
                     save_state(state_path, state)
+                    print(json.dumps({"task_result": {"step": step["id"], "submission_id": job["submission_id"],
+                        "reason": job["reason"], "accepted": count_today(state, day), "target": target,
+                        "model_seconds": item.get("model_metrics", {}).get("wall_seconds")}}), flush=True)
                 except (APIError, ValueError, KeyError, TypeError, TimeoutError) as exc:
                     if job is not None and job.get("phase") == "solving":
                         item["model_metrics"] = getattr(solver, "metrics", {})
@@ -577,6 +606,7 @@ def main():
     parser.add_argument("--restart-audit", action="store_true", help="Discard read-only cursors for this account, keeping verified old correct exclusions")
     parser.add_argument("--course-id", action="append", type=int, help="Explicit course scope for read-only audit and canary/trial")
     parser.add_argument("--step-id", type=int, help="Select exactly one audited step; canary mode only")
+    parser.add_argument("--task-type", action="append", choices=sorted(SUPPORTED), help="Narrow the audited candidates to validated task types")
     parser.add_argument("--resume-generation", action="store_true", help="One retry of a never-submitted canary rejected locally as invalid_choices; same attempt only")
     parser.add_argument("--retry-wrong", action="store_true", help="Explicit single canary POST after a fully verified wrong; same selected task, prior verdict given to LLM")
     parser.add_argument("--lesson-context", action="store_true", help="Ground an explicit wrong retry in earlier theory of the same lesson")
@@ -626,10 +656,12 @@ def main():
         if min(target, args.max_submissions, args.max_candidates, args.max_steps, args.max_runtime) <= 0:
             raise ValueError("limits_must_be_positive")
         dry_run = not (args.submit or args.canary or args.trial or args.reconcile)
-        if args.course_id and not (dry_run or args.canary or args.trial):
+        if args.course_id and not (dry_run or args.canary or args.trial or args.submit):
             raise ValueError("course_scope_only_for_audit_and_trials")
         if args.step_id is not None and (not args.canary or args.step_id <= 0):
             raise ValueError("step_selection_only_for_canary")
+        if args.task_type and (dry_run or args.reconcile):
+            raise ValueError("task_type_filter_only_for_submission_modes")
         if dry_run:
             from audit import run_inventory
             report = run_inventory(
@@ -646,7 +678,8 @@ def main():
             audit = json.loads(audit_path.read_text())
             from audit import validate_inventory
             validate_inventory(audit, expected, args.course_id, now=utcnow(), step_id=args.step_id)
-            audited_candidates = {x["step"] for x in audit.get("items", []) if x.get("reason") == "candidate_dataset_not_checked"}
+            audited_candidates = {x["step"] for x in audit.get("items", []) if x.get("reason") == "candidate_dataset_not_checked"
+                                  and (not args.task_type or x.get("type") in args.task_type)}
             if args.step_id is not None:
                 audited_candidates = {args.step_id}
         result = run(api, solver, state_path, target, dry_run,
@@ -656,7 +689,8 @@ def main():
                      require_trial=args.submit or args.require_trial,
                      recover_only=args.reconcile, check_model=True, course_ids=args.course_id,
                      candidate_step_ids=audited_candidates, resume_generation=args.resume_generation,
-                     retry_wrong=args.retry_wrong, use_lesson_context=args.lesson_context, resume_review=args.resume_review)
+                     retry_wrong=args.retry_wrong, use_lesson_context=args.lesson_context, resume_review=args.resume_review,
+                     task_types=set(args.task_type) if args.task_type else None)
         last = json.loads((state_path.parent / "reports" / ("latest-dry-run.json" if dry_run else "latest.json")).read_text())
         if last["stop_reason"] in {"unresolved_submission", "api_access_or_rate_limit", "model_access_or_rate_limit"}:
             return 3

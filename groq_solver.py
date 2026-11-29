@@ -22,7 +22,7 @@ RATE_HEADERS = ("retry-after", "x-ratelimit-limit-requests", "x-ratelimit-limit-
 
 class GroqModel:
     def __init__(self, model=MODEL, *, key_file=None, base_url=BASE, session=None,
-                 max_tokens=2048, timeout=180, busy_seconds=120, proxy_url=None):
+                 max_tokens=4096, timeout=180, busy_seconds=120, proxy_url=None):
         if model != MODEL or base_url.rstrip("/") != BASE:
             raise ValueError("explicit_supported_groq_endpoint_required")
         if not 128 <= max_tokens <= 8192:
@@ -91,7 +91,10 @@ class GroqModel:
 
     def preflight(self):
         data, limits, _, _ = self.request("GET", "/models")
-        entry = next((x for x in data.get("data", []) if x.get("id") == self.model), None)
+        entries = data.get("data")
+        if not isinstance(entries, list) or any(not isinstance(x, dict) for x in entries):
+            raise ValueError("groq_invalid_response")
+        entry = next((x for x in entries if x.get("id") == self.model), None)
         if entry is None:
             raise ValueError("groq_model_not_available")
         identity = {"provider": "groq", "endpoint": self.base, "name": self.model,
@@ -153,10 +156,10 @@ class GroqModel:
                             "usage": {k: usage[k] for k in ("prompt_tokens", "completion_tokens", "total_tokens",
                                       "completion_tokens_details") if k in usage}, "rate_limits": limits}
             choices = result["choices"]
-            if len(choices) != 1 or choices[0].get("finish_reason") != "stop":
+            if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict) or choices[0].get("finish_reason") != "stop":
                 raise ValueError("groq_output_truncated_or_incomplete")
             answer = json.loads(choices[0]["message"]["content"])
-            if type(answer.get("skip")) is not bool:
+            if not isinstance(answer, dict) or type(answer.get("skip")) is not bool:
                 raise ValueError("groq_invalid_skip_flag")
             return validate_reply(step, attempt, answer)
         except (KeyError, TypeError, json.JSONDecodeError):

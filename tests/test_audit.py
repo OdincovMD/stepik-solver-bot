@@ -242,6 +242,16 @@ run_inventory(api, Path(sys.argv[1]), expected_user=42)
             self.run_audit(AuditAPI(), max_steps=200000)
         self.assertTrue(self.run_audit(AuditAPI())["inventory_complete"])
 
+    def test_daily_quota_change_preserves_verified_history_pages(self):
+        self.assertTrue(self.run_audit(AuditAPI(), target=26)["inventory_complete"])
+        second = AuditAPI()
+        report = self.run_audit(second, target=25)
+        self.assertTrue(report["inventory_complete"])
+        self.assertFalse(any(kind == "attempts" and params for kind, params in second.calls))
+        pages = [params["page"] for kind, params in second.calls if kind == "submissions"]
+        self.assertEqual(set(pages), {1, 3})  # Anchor reads only, no interior replay.
+        self.assertEqual(report["target"], 25)
+
     def test_private_checkpoint_and_reports_have_no_answers_or_task_content(self):
         self.run_audit(AuditAPI())
         db = self.path.parent / "audit.sqlite3"

@@ -19,18 +19,27 @@ from pathlib import Path
 from config import DEFAULT_ENV, DEFAULT_STATE, load_env
 from storage import load_state
 from solver import configured_model
+from bot import daily_authorized
 load_env(DEFAULT_ENV)
 state = load_state(Path(os.getenv('STATE_DIR', str(DEFAULT_STATE))) / 'progress.json')
 marker = state.get('canary', {})
 trial = state.get('trial', {})
 model = configured_model().preflight()['digest']
 account = int(os.getenv('STEPIK_EXPECTED_USER_ID', '0'))
-if (not marker.get('submission_id') or not marker.get('user_verified')
+plan_path = Path.home() / '.config/stepik-daily-bot/daily-plan.json'
+if not plan_path.exists():
+    raise SystemExit('Run daily.py --authorize after a verified target day first.')
+from daily import read_plan
+plan = read_plan(plan_path)
+target = int(os.getenv('DAILY_TARGET', '25'))
+if (not marker.get('submission_id')
     or marker.get('account') != account or marker.get('model_digest') != model
     or trial.get('account') != account or trial.get('model_digest') != model
     or len(trial.get('steps', {})) < 3
+    or plan.get('model_digest') != model or plan.get('account') != account or plan.get('target') != target
+    or not daily_authorized(state, account, model, target, set(plan['task_types']))
     or any(j.get('phase') == 'sending' for j in state['jobs'].values())):
-    raise SystemExit('Require account audit, successful canary, your --approve-canary, and three confirmed --trial solutions.')
+    raise SystemExit('Require successful canary/trial and daily.py --authorize for this account/model/profile.')
 PY
 fi
 task_tmp="$(mktemp -d)"

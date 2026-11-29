@@ -201,7 +201,8 @@ class Stepik:
     def notice(self, reason, **ids):
         self.notices.append(dict(reason=reason, **ids))
 
-    def steps(self, courses):
+    def steps(self, courses, step_ids=None):
+        selected = set(step_ids) if step_ids is not None else None
         seen_lessons, seen_steps = set(), set()
         for course in courses:
             cid = course["id"]
@@ -224,7 +225,8 @@ class Stepik:
                         if lesson_id and lesson_id not in seen_lessons:
                             lesson_ids.append(lesson_id)
                     lessons = self.fetch_many("lessons", lesson_ids)
-                    steps = self.fetch_many("steps", [sid for lesson in lessons for sid in lesson.get("steps", []) if sid not in seen_steps])
+                    steps = self.fetch_many("steps", [sid for lesson in lessons for sid in lesson.get("steps", [])
+                        if sid not in seen_steps and (selected is None or sid in selected)])
                     # Live API verified: ids[] works for lessons, steps and progress.
                     pids = [s["progress"] for s in steps if isinstance(s.get("progress"), str)
                             and s.get("block", {}).get("name") in {"choice", "string", "number", "code", "sorting", "matching", "math"}]

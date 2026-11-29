@@ -1,7 +1,7 @@
 [Unit]
 Description=Daily local Stepik practice bot
-After=network-online.target raspberry-llm-gateway.service
-Wants=network-online.target raspberry-llm-gateway.service
+After=network-online.target raspberry-llm-gateway.service hardbox-vpn.service
+Wants=network-online.target raspberry-llm-gateway.service hardbox-vpn.service
 ConditionPathExists=@HOME_DIR@/.config/stepik-daily-bot/stepik.env
 StartLimitIntervalSec=1h
 StartLimitBurst=3
@@ -10,7 +10,7 @@ StartLimitBurst=3
 Type=oneshot
 User=@USER@
 WorkingDirectory=@PROJECT_DIR@
-ExecStart="@PROJECT_DIR@/.venv/bin/python" "@PROJECT_DIR@/bot.py" --submit --require-trial
+ExecStart="@PROJECT_DIR@/.venv/bin/python" "@PROJECT_DIR@/daily.py" --run
 TimeoutStartSec=12h
 Restart=on-failure
 RestartSec=15min

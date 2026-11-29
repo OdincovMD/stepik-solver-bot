@@ -42,7 +42,7 @@ def activate(env_file, key_file, proxy_url):
     load_env(env_file)
     identity = GroqModel(key_file=key_file, proxy_url=proxy_url).preflight()
     updates = {"LLM_PROVIDER": "groq", "LLM_MODEL": MODEL, "LLM_BASE_URL": BASE,
-               "LLM_API_KEY_FILE": str(key_file), "LLM_MAX_TOKENS": "2048", "DAILY_TARGET": "25"}
+               "LLM_API_KEY_FILE": str(key_file), "LLM_MAX_TOKENS": "4096", "DAILY_TARGET": "25"}
     if proxy_url:
         updates["LLM_PROXY_URL"] = proxy_url
     if any(not re.fullmatch(r"[^\s'\"`$\\]+", value) for value in updates.values()):

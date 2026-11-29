@@ -144,6 +144,30 @@ def offline_solver(transport, folder):
 
 
 class WireTests(unittest.TestCase):
+    def test_selected_step_reads_still_refresh_structure_and_progress(self):
+        remote = StepikTransport()
+        api = Stepik("id", "secret", session=remote)
+        api.identity()
+        selected = list(api.steps(api.courses(), step_ids={2, 4}))
+        self.assertEqual([step["id"] for step, course in selected], [2, 4])
+        self.assertTrue(all(step["progress"]["is_passed"] is False for step, course in selected))
+        self.assertIn(("GET", "sections"), remote.calls)
+        self.assertIn(("GET", "units"), remote.calls)
+        self.assertIn(("GET", "lessons"), remote.calls)
+
+    def test_selected_cached_step_cannot_bypass_a_new_exam_restriction(self):
+        class Exam(StepikTransport):
+            def request(self, method, url, **kwargs):
+                response = super().request(method, url, **kwargs)
+                if url.endswith("/sections"):
+                    response.data["sections"][0]["is_exam"] = True
+                return response
+        remote = Exam()
+        api = Stepik("id", "secret", session=remote)
+        api.identity()
+        self.assertEqual(list(api.steps(api.courses(), step_ids={1})), [])
+        self.assertEqual(remote.sent, {})
+
     def test_existing_attempt_is_get_only_and_checks_identity(self):
         class ChangedAttempt(StepikTransport):
             change = {}
