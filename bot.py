@@ -249,7 +249,7 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
         max_candidates=100, max_steps=10000, max_runtime=39600, guard_seconds=1200,
         expected_user=None, canary=False, require_canary=False, model_digest=None, recover_only=False, check_model=False,
         trial=False, require_trial=False, course_ids=None, candidate_step_ids=None, resume_generation=False,
-        retry_wrong=False, use_lesson_context=False, resume_review=False, task_types=None):
+        retry_wrong=False, use_lesson_context=False, resume_review=False, task_types=None, run_id=None):
     if (resume_generation or retry_wrong) and (dry_run or not canary or not course_ids or len(course_ids) != 1
                               or candidate_step_ids is None or len(candidate_step_ids) != 1):
         raise ValueError("generation_retry_requires_exact_canary_scope")
@@ -263,13 +263,14 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
         from audit import run_inventory
         report = run_inventory(api, state_path, expected_user=expected_user if expected_user is not None else api.identity(),
                                target=target, max_steps=max_steps, max_candidates=max_candidates, max_runtime=max_runtime,
-                               course_ids=course_ids)
+                               course_ids=course_ids, run_id=run_id, task_types=task_types)
         return report["accepted"]
     state_path = Path(state_path)
     report = {"started_at": utcnow().isoformat(), "utc_day": utcnow().date().isoformat(),
               "mode": "dry_run" if dry_run else ("reconcile" if recover_only else ("canary" if canary else ("trial" if trial else "submit"))),
               "target": target, "accepted": 0, "candidates": 0, "submissions_sent": 0,
-              "scanned": 0, "items": [], "stop_reason": "inventory_exhausted"}
+              "scanned": 0, "items": [], "stop_reason": "inventory_exhausted",
+              "audit_scope": {"kind": "courses" if course_ids else "all", "course_ids": sorted(set(course_ids or []))}}
     if task_types is not None and (not task_types or not set(task_types) <= SUPPORTED):
         raise ValueError("invalid_selected_task_types")
     report["selected_task_types"] = sorted(task_types or SUPPORTED)
@@ -339,7 +340,7 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
             if not dry_run and count_today(state, day) >= target:
                 report["stop_reason"] = "target_reached"
                 return count_today(state, day)
-            courses = api.courses()
+            courses = api.courses(course_ids=course_ids) if isinstance(api, Stepik) else api.courses()
             report["total_account_courses"] = len(courses)
             if course_ids:
                 selected = set(course_ids)
@@ -417,6 +418,7 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                     continue
                 job = None
                 task_started = time.monotonic()
+                api_before = api.metrics_snapshot().get("http_seconds", 0) if hasattr(api, "metrics_snapshot") else 0
                 try:
                     progress = is_solved(step, api)
                     if progress is not False:
@@ -542,6 +544,8 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                         break
                 finally:
                     item["wall_seconds"] = round(time.monotonic() - task_started, 3)
+                    if hasattr(api, "metrics_snapshot"):
+                        item["stepik_api_seconds"] = round(api.metrics_snapshot()["http_seconds"] - api_before, 6)
             if not dry_run and count_today(state, day) >= target:
                 report["stop_reason"] = "target_reached"
             return count_today(state, day)
@@ -565,6 +569,8 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                 reasons[reason] = reasons.get(reason, 0) + 1
             report["reasons"] = reasons
             report["elapsed_seconds"] = round(time.monotonic() - started, 3)
+            report["stepik_api"] = api.metrics_snapshot() if hasattr(api, "metrics_snapshot") else {}
+            report["model_seconds"] = round(sum(x.get("model_metrics", {}).get("wall_seconds", 0) for x in report["items"]), 6)
             report["shortfall"] = max(0, target - report["accepted"])
             report["inventory_complete"] = dry_run and report["stop_reason"] == "inventory_exhausted" and not report["traversal_skips"] and not any(i.get("reason", "").endswith("_unavailable") or "_http_" in i.get("reason", "") for i in report["items"])
             report["candidate_days_upper_bound"] = report["candidates"] // target if report["inventory_complete"] else None
@@ -578,6 +584,8 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                 group["candidates"] += reason == "candidate_dataset_not_checked"
             report["per_course"] = summary
             reports = state_path.parent / "reports"
+            from run_reports import publish_report
+            publish_report(state_path.parent, report, run_id)
             stamp = report["started_at"].replace(":", "-")
             save_state(reports / (stamp + ".json"), report)
             save_state(reports / ("latest-dry-run.json" if dry_run else "latest.json"), report)
@@ -588,6 +596,8 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV)
+    parser.add_argument("--run-id", help="Unique private worker report ID")
+    parser.add_argument("--audit-report", type=Path, help="Exact complete audit authorizing this invocation")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true", help="GET-only inventory; default")
     modes.add_argument("--submit", action="store_true", help="Submit answers, up to the UTC daily target")
@@ -619,6 +629,10 @@ def main():
     try:
         load_env(args.env_file)
         state_path = Path(os.getenv("STATE_DIR", str(DEFAULT_STATE))) / "progress.json"
+        if args.run_id:
+            from run_reports import run_report_path
+            if run_report_path(state_path.parent, args.run_id).exists():
+                raise ValueError("worker_run_id_already_used")
         if args.approve_canary:
             if not sys.stdin.isatty():
                 raise ValueError("interactive_pi_terminal_required")
@@ -660,24 +674,24 @@ def main():
             raise ValueError("course_scope_only_for_audit_and_trials")
         if args.step_id is not None and (not args.canary or args.step_id <= 0):
             raise ValueError("step_selection_only_for_canary")
-        if args.task_type and (dry_run or args.reconcile):
-            raise ValueError("task_type_filter_only_for_submission_modes")
+        if args.task_type and args.reconcile:
+            raise ValueError("task_type_filter_not_for_reconciliation")
         if dry_run:
             from audit import run_inventory
             report = run_inventory(
                 api, state_path, expected_user=expected, target=target, max_steps=args.max_steps,
                 max_candidates=args.max_candidates, max_runtime=args.max_runtime, restart=args.restart_audit,
-                course_ids=args.course_id)
+                course_ids=args.course_id, run_id=args.run_id, task_types=set(args.task_type) if args.task_type else None)
             return 0 if report["inventory_complete"] else 3
         solver = configured_model()
         audited_candidates = None
         if not dry_run and not args.reconcile:
-            audit_path = state_path.parent / "reports/latest-dry-run.json"
+            audit_path = args.audit_report or state_path.parent / "reports/latest-dry-run.json"
             if not audit_path.exists():
                 raise ValueError("read_only_account_audit_required")
             audit = json.loads(audit_path.read_text())
             from audit import validate_inventory
-            validate_inventory(audit, expected, args.course_id, now=utcnow(), step_id=args.step_id)
+            validate_inventory(audit, expected, args.course_id, now=utcnow(), step_id=args.step_id, task_types=args.task_type)
             audited_candidates = {x["step"] for x in audit.get("items", []) if x.get("reason") == "candidate_dataset_not_checked"
                                   and (not args.task_type or x.get("type") in args.task_type)}
             if args.step_id is not None:
@@ -690,8 +704,10 @@ def main():
                      recover_only=args.reconcile, check_model=True, course_ids=args.course_id,
                      candidate_step_ids=audited_candidates, resume_generation=args.resume_generation,
                      retry_wrong=args.retry_wrong, use_lesson_context=args.lesson_context, resume_review=args.resume_review,
-                     task_types=set(args.task_type) if args.task_type else None)
-        last = json.loads((state_path.parent / "reports" / ("latest-dry-run.json" if dry_run else "latest.json")).read_text())
+                     task_types=set(args.task_type) if args.task_type else None, run_id=args.run_id)
+        from run_reports import run_report_path
+        result_path = run_report_path(state_path.parent, args.run_id) if args.run_id else state_path.parent / "reports/latest.json"
+        last = json.loads(result_path.read_text())
         if last["stop_reason"] in {"unresolved_submission", "api_access_or_rate_limit", "model_access_or_rate_limit"}:
             return 3
         if args.reconcile:

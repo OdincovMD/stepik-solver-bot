@@ -19,6 +19,7 @@ progress.json
 account-check.json
 model-identity.json
 daily-plan.json
+oauth-rotation.json
 reviewed-draft*.json
 reviewed-canary-verification.json
 lesson-grounding.json

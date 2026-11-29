@@ -42,6 +42,22 @@ class Stepik:
         self.inventory_correct_steps = None
         self.inventory_uncertain_steps = set()
         self.read_only = False
+        self.http_metrics = {}
+
+    def timed_http(self, operation, call, *args, **kwargs):
+        started = time.monotonic()
+        try:
+            return call(*args, **kwargs)
+        finally:
+            item = self.http_metrics.setdefault(operation, {"calls": 0, "seconds": 0.0})
+            item["calls"] += 1
+            item["seconds"] += time.monotonic() - started
+
+    def metrics_snapshot(self):
+        return {"http_requests": sum(x["calls"] for x in self.http_metrics.values()),
+                "http_seconds": round(sum(x["seconds"] for x in self.http_metrics.values()), 6),
+                "by_operation": {key: {"calls": val["calls"], "seconds": round(val["seconds"], 6)}
+                                 for key, val in self.http_metrics.items()}}
 
     def prepare_inventory(self):
         """Build a read-only index of the complete own correct history.
@@ -87,7 +103,7 @@ class Stepik:
         if self.token and time.monotonic() < self.expires_at - 60:
             return
         try:
-            res = self.session.post(
+            res = self.timed_http("oauth", self.session.post,
                 BASE + "/oauth2/token/", data={"grant_type": "client_credentials"},
                 auth=(self.client_id, self.client_secret), timeout=(10, 30),
                 allow_redirects=False,
@@ -116,7 +132,7 @@ class Stepik:
         for retry in range(4):
             self.auth()
             try:
-                res = self.session.request(
+                res = self.timed_http(method + ":" + path.split("/")[0], self.session.request,
                     method, BASE + "/api/" + path,
                     headers={"Authorization": "Bearer " + self.token},
                     timeout=(10, 45), allow_redirects=False, **kwargs,
@@ -193,10 +209,19 @@ class Stepik:
         self.user_id = user
         return user
 
-    def courses(self):
+    def course_ids(self):
         # Same endpoint as Stepik's My Courses; includes archived courses.
         refs = list(self.pages("user-courses"))
-        return self.fetch_many("courses", [x["course"] for x in refs])
+        return list(dict.fromkeys(x["course"] for x in refs))
+
+    def courses(self, course_ids=None):
+        owned = self.course_ids()
+        if course_ids is not None:
+            selected = set(course_ids)
+            if not selected <= set(owned):
+                raise ValueError("selected_course_not_enrolled")
+            owned = [cid for cid in owned if cid in selected]
+        return self.fetch_many("courses", owned)
 
     def notice(self, reason, **ids):
         self.notices.append(dict(reason=reason, **ids))

@@ -6,6 +6,7 @@ import stat
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 from audit import validate_inventory
@@ -14,6 +15,7 @@ from config import DEFAULT_ENV, DEFAULT_STATE, load_env
 from solver import SUPPORTED, configured_model
 from stepik import Stepik, is_solved, parse_time
 from storage import load_state, save_state, state_lock
+from run_reports import run_report_path
 
 
 def owned_course_order(owned_ids, preferred):
@@ -99,15 +101,56 @@ def run_daily(api, model, state_path, plan, expected, target, env_file=DEFAULT_E
     started = time.monotonic()
     day = utcnow().date().isoformat()
     report = {"mode": "daily", "started_at": utcnow().isoformat(), "utc_day": day,
-              "target": target, "accepted": 0, "submissions_sent": 0, "courses": [], "stop_reason": "inventory_exhausted"}
+              "target": target, "accepted": 0, "submissions_sent": 0, "submission_count_complete": True,
+              "courses": [], "workers": [],
+              "stop_reason": "inventory_exhausted"}
     if child is None:
         def child(args, timeout):
             return subprocess.run([sys.executable, "-u", str(Path(__file__).with_name("bot.py")),
                 "--env-file", str(env_file), *args], timeout=timeout).returncode
     def remaining():
         return max(1, int(max_runtime - (time.monotonic() - started)))
-    def latest(name):
-        return json.loads((root / "reports" / name).read_text())
+    def worker(mode, args, timeout, course=None):
+        run_id = uuid.uuid4().hex
+        path = run_report_path(root, run_id)
+        entry = {"run_id": run_id, "mode": mode, "course": course, "exit_code": None, "elapsed_seconds": 0}
+        report["workers"].append(entry)
+        at, wall = utcnow(), time.monotonic()
+        if path.exists():
+            raise ValueError("worker_report_path_already_exists")
+        try:
+            entry["exit_code"] = child([*args, "--run-id", run_id], timeout)
+        except subprocess.TimeoutExpired:
+            entry["error"] = "worker_timeout"
+            raise ValueError("worker_timeout") from None
+        finally:
+            entry["elapsed_seconds"] = round(time.monotonic() - wall, 6)
+        try:
+            if path.is_symlink():
+                raise ValueError("worker_report_symlink")
+            data = json.loads(path.read_text())
+        except FileNotFoundError:
+            entry["error"] = "worker_report_missing"
+            raise ValueError("worker_report_missing") from None
+        except (OSError, ValueError):
+            entry["error"] = "worker_report_invalid"
+            raise ValueError("worker_report_invalid") from None
+        try:
+            valid = (isinstance(data, dict) and data.get("run_id") == run_id
+                     and data.get("mode") == mode and data.get("account") == expected
+                     and data.get("utc_day") == day and data.get("target") == target
+                     and at <= parse_time(data.get("started_at")) <= parse_time(data.get("finished_at")) <= utcnow())
+            if course is not None:
+                valid = valid and data.get("audit_scope") == {"kind": "courses", "course_ids": [course]}
+            if not valid:
+                raise ValueError()
+        except (ValueError, TypeError):
+            entry["error"] = "worker_report_mismatch"
+            raise ValueError("worker_report_mismatch") from None
+        entry["stop_reason"] = data.get("stop_reason")
+        entry["stepik_api"] = data.get("stepik_api", {})
+        entry["model_seconds"] = data.get("model_seconds", 0)
+        return entry["exit_code"], data, path
     with state_lock(root / "daily-run"):
         try:
             state = load_state(state_path)
@@ -117,7 +160,7 @@ def run_daily(api, model, state_path, plan, expected, target, env_file=DEFAULT_E
             if (plan.get("model_digest") != identity["digest"] or plan.get("target") != target
                     or not daily_authorized(state, expected, identity["digest"], target, set(plan["task_types"]))):
                 raise ValueError("daily_authorization_required_for_profile")
-            reconciled = child(["--reconcile"], min(600, remaining()))
+            reconciled, _, _ = worker("reconcile", ["--reconcile"], min(600, remaining()))
             state = load_state(state_path)
             if any(j.get("phase") == "sending" for j in state["jobs"].values()):
                 raise ValueError("unresolved_submission")
@@ -127,7 +170,8 @@ def run_daily(api, model, state_path, plan, expected, target, env_file=DEFAULT_E
                 report["stop_reason"] = "target_already_reached"
             else:
                 api.read_only = True
-                courses = owned_course_order([c["id"] for c in api.courses()], plan.get("preferred_courses", []))
+                owned = api.course_ids() if isinstance(api, Stepik) else [c["id"] for c in api.courses()]
+                courses = owned_course_order(owned, plan.get("preferred_courses", []))
                 report["owned_courses"] = len(courses)
                 for cid in courses:
                     state = load_state(state_path)
@@ -138,34 +182,47 @@ def run_daily(api, model, state_path, plan, expected, target, env_file=DEFAULT_E
                     if sum(value == day for value in state["attempted"].values()) >= max_candidates:
                         report["stop_reason"] = "daily_attempt_limit"; break
                     limit = min(1800, remaining())
-                    code = child(["--dry-run", "--course-id", str(cid), "--max-candidates", "100000",
-                                  "--max-steps", "100000", "--max-runtime", str(limit)], limit + 60)
-                    audit = latest("latest-dry-run.json")
+                    audit_args = ["--dry-run", "--course-id", str(cid), "--max-candidates", "100000",
+                                  "--max-steps", "100000", "--max-runtime", str(limit)]
+                    for kind in plan["task_types"]:
+                        audit_args += ["--task-type", kind]
+                    code, audit, audit_path = worker("dry_run", audit_args, limit + 60, cid)
                     item = {"course": cid, "audit_complete": audit.get("inventory_complete") is True,
                             "candidate_types": audit.get("candidate_types", {}), "audit_stop_reason": audit.get("stop_reason"),
                             "expected_exclusion_reasons": audit.get("expected_exclusion_reasons", {}),
                             "read_error_reasons": audit.get("read_error_reasons", {})}
                     report["courses"].append(item)
                     if code != 0 or not item["audit_complete"]:
+                        if code not in {0, 3} or item["audit_complete"]:
+                            raise ValueError("worker_audit_failed")
                         if audit.get("stop_reason") in {"api_access_or_rate_limit", "unexpected_oauth_account"}:
                             report["stop_reason"] = audit["stop_reason"]; break
                         continue
-                    validate_inventory(audit, expected, [cid], now=utcnow())
+                    validate_inventory(audit, expected, [cid], now=utcnow(), task_types=plan["task_types"])
                     if not any(audit.get("candidate_types", {}).get(kind, 0) for kind in plan["task_types"]):
                         continue
+                    # A long read-only audit can consume the UTC/runtime margin.
+                    if time.monotonic() - started >= max_runtime or not can_start(day, 1200):
+                        report["stop_reason"] = "runtime_or_utc_boundary"; break
                     args = ["--submit", "--course-id", str(cid), "--max-candidates", str(max_candidates),
-                            "--max-submissions", str(max_candidates), "--max-runtime", str(remaining())]
+                            "--max-submissions", str(max_candidates), "--max-runtime", str(remaining()),
+                            "--audit-report", str(audit_path)]
                     for kind in plan["task_types"]:
                         args += ["--task-type", kind]
-                    child(args, remaining() + 60)
-                    result = latest("latest.json")
+                    report["submission_count_complete"] = False
+                    code, result, _ = worker("submit", args, remaining() + 60, cid)
+                    report["submission_count_complete"] = True
                     report["submissions_sent"] += result.get("submissions_sent", 0)
                     item.update(accepted_after=result.get("accepted"), write_stop_reason=result.get("stop_reason"),
                                 write_reasons=result.get("reasons", {}), write_elapsed_seconds=result.get("elapsed_seconds"))
                     reason = result.get("stop_reason", "")
+                    if code not in {0, 2}:
+                        raise ValueError("worker_submit_failed")
+                    if code == 0 and count_today(load_state(state_path), day) < target:
+                        raise ValueError("worker_submit_exit_inconsistent")
                     if reason in {"unresolved_submission", "api_access_or_rate_limit", "model_access_or_rate_limit"} or reason.startswith("groq_"):
                         report["stop_reason"] = reason; break
-                if count_today(load_state(state_path), day) >= target:
+                if report["stop_reason"] == "inventory_exhausted" and count_today(load_state(state_path), day) >= target:
                     report["stop_reason"] = "target_reached"
                 elif report["stop_reason"] == "inventory_exhausted" and any(not c["audit_complete"] for c in report["courses"]):
                     report["stop_reason"] = "incomplete_course_audits"
@@ -178,6 +235,15 @@ def run_daily(api, model, state_path, plan, expected, target, env_file=DEFAULT_E
             report["unresolved_count"] = sum(j.get("phase") == "sending" for j in state["jobs"].values())
             report["finished_at"] = utcnow().isoformat()
             report["elapsed_seconds"] = round(time.monotonic() - started, 3)
+            if not report["submission_count_complete"]:
+                report["submissions_sent_known"] = report["submissions_sent"]
+                report["submissions_sent"] = None  # a crashed POST worker may have written; never claim zero
+            own_api = api.metrics_snapshot() if hasattr(api, "metrics_snapshot") else {}
+            report["timings"] = {
+                "audit_wall_seconds": round(sum(w["elapsed_seconds"] for w in report["workers"] if w["mode"] == "dry_run"), 6),
+                "model_seconds": round(sum(w.get("model_seconds", 0) for w in report["workers"]), 6),
+                "stepik_http_seconds": round(own_api.get("http_seconds", 0) + sum(w.get("stepik_api", {}).get("http_seconds", 0) for w in report["workers"]), 6),
+                "stepik_http_requests": own_api.get("http_requests", 0) + sum(w.get("stepik_api", {}).get("http_requests", 0) for w in report["workers"])}
             save_state(root / "reports/daily-latest.json", report)
             save_state(root / "reports" / ("daily-" + report["started_at"].replace(":", "-") + ".json"), report)
             print(json.dumps({k: report[k] for k in ("mode", "utc_day", "accepted", "target", "submissions_sent", "stop_reason", "shortfall", "unresolved_count")}), flush=True)

@@ -10,14 +10,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from solver import SUPPORTED, task_reason
-from stepik import APIError, is_solved, one, parse_time, unavailable
+from stepik import APIError, Stepik, is_solved, one, parse_time, unavailable
 from storage import load_state, save_state, state_lock
+from run_reports import publish_report
 
 VERSION = 1
 EXPECTED = {"exam", "section_unavailable", "unit_unavailable", "resource_unavailable",
             "unsupported_type", "step_unavailable", "limited_submissions", "review_required",
             "external_or_visual_material", "no_python3_template", "already_solved",
-            "prior_correct_submission", "prior_unknown_or_pending_verdict", "previously_solved_locally"}
+            "prior_correct_submission", "prior_unknown_or_pending_verdict", "previously_solved_locally", "task_type_not_selected"}
 
 
 def stamp():
@@ -40,7 +41,7 @@ def audit_scope(course_ids=None):
     return {"kind": "courses" if ids else "all", "course_ids": ids}
 
 
-def validate_inventory(report, account, course_ids=None, now=None, step_id=None):
+def validate_inventory(report, account, course_ids=None, now=None, step_id=None, task_types=None):
     if (report.get("account") != account or not report.get("inventory_complete")
         or report.get("audit_version") != VERSION or report.get("read_errors")
         or report.get("stop_reason") != "inventory_exhausted"):
@@ -55,6 +56,8 @@ def validate_inventory(report, account, course_ids=None, now=None, step_id=None)
         raise ValueError("unknown_audit_scope")
     if requested["kind"] == "all" and not report.get("account_inventory_complete", covered["kind"] == "all"):
         raise ValueError("complete_account_audit_required_for_unscoped_writes")
+    if not set(task_types or SUPPORTED) <= set(report.get("audited_task_types", SUPPORTED)):
+        raise ValueError("completed_audit_does_not_cover_task_types")
     age = ((now or datetime.now(timezone.utc)) - parse_time(report.get("finished_at"))).total_seconds()
     if not 0 <= age <= 86400:
         raise ValueError("recent_read_only_account_audit_required")
@@ -245,9 +248,9 @@ def fetch_available(api, kind, ids, exclusions, handled, **context):
         return result
 
 
-def hydrate(api, steps):
+def hydrate(api, steps, task_types=None):
     pids = [s["progress"] for s in steps if isinstance(s.get("progress"), str)
-            and s.get("block", {}).get("name") in SUPPORTED and not task_reason(s)]
+            and s.get("block", {}).get("name") in (task_types or SUPPORTED) and not task_reason(s)]
     progress = {p["id"]: p for p in api.fetch_many("progresses", pids)}
     return [dict(s, progress=progress[s["progress"]]) if isinstance(s.get("progress"), str) and s["progress"] in progress else s for s in steps]
 
@@ -277,10 +280,10 @@ def fresh_history(api, sid):
     return None
 
 
-def evaluate(api, checkpoint, step, course, section, state):
+def evaluate(api, checkpoint, step, course, section, state, task_types=None):
     sid = step["id"]
     item = {"step": sid, "course": course, "section": section, "type": step.get("block", {}).get("name")}
-    reason = task_reason(step)
+    reason = "task_type_not_selected" if task_types and item["type"] in SUPPORTED and item["type"] not in task_types else task_reason(step)
     if not reason and (str(sid) in state["solved"] or str(sid) in state.get("legacy_solved", {})):
         reason = "previously_solved_locally"
     if not reason and checkpoint.db.execute("SELECT 1 FROM ever_correct WHERE step=?", (sid,)).fetchone():
@@ -295,15 +298,19 @@ def evaluate(api, checkpoint, step, course, section, state):
 
 
 def run_inventory(api, state_path, *, expected_user, target=25, max_steps=100000,
-                  max_candidates=100000, max_runtime=39600, restart=False, course_ids=None):
+                  max_candidates=100000, max_runtime=39600, restart=False, course_ids=None,
+                  run_id=None, task_types=None):
     state_path = Path(state_path)
     scope = audit_scope(course_ids)
+    if task_types is not None and (not task_types or not set(task_types) <= SUPPORTED):
+        raise ValueError("invalid_audit_task_types")
     started = time.monotonic()
     report = {"audit_version": VERSION, "mode": "dry_run", "started_at": stamp(), "utc_day": stamp()[:10],
               "target": target, "accepted": 0, "submissions_sent": 0, "scanned": 0, "candidates": 0,
               "items": [], "expected_exclusions": [], "read_errors": [], "handled_api_errors": [],
               "inventory_complete": False, "account_inventory_complete": False, "audit_scope": scope,
-              "stop_reason": "inventory_exhausted", "resumed_sections": 0, "api_samples": []}
+              "stop_reason": "inventory_exhausted", "resumed_sections": 0, "api_samples": [],
+              "audited_task_types": sorted(task_types or SUPPORTED)}
     cp = None
     last_progress = [0.0]
 
@@ -354,6 +361,9 @@ def run_inventory(api, state_path, *, expected_user, target=25, max_steps=100000
             if scope["kind"] == "courses":
                 parameters.update(course_ids=scope["course_ids"], history_filter="per_step_fresh")
                 filename = "audit-courses-" + digest(scope["course_ids"])[:12] + ".sqlite3"
+            if task_types is not None:
+                parameters["task_types"] = sorted(task_types)
+                filename = filename.replace(".sqlite3", "-types-" + digest(sorted(task_types))[:12] + ".sqlite3")
             cp = Checkpoint(state_path.parent / filename, account, parameters, restart=restart)
             report["checkpoint_binding"] = digest(cp.get("binding"))
             if scope["kind"] == "all":
@@ -362,8 +372,9 @@ def run_inventory(api, state_path, *, expected_user, target=25, max_steps=100000
                 # For an explicitly selected course, verify every eligible step's
                 # own full history instead of replaying the unrelated account archive.
                 report["history_inventory"] = {"mode": "per_step_fresh", "global_history_replayed": False}
-            courses = api.courses()
-            report["total_account_courses"] = len(courses)
+            courses = api.courses(course_ids=course_ids) if isinstance(api, Stepik) else api.courses()
+            # Scoped clients no longer download unrelated course bodies.
+            report["total_account_courses"] = len(courses) if scope["kind"] == "all" else None
             if scope["kind"] == "courses":
                 selected = set(scope["course_ids"])
                 if not selected <= {c["id"] for c in courses}:
@@ -414,7 +425,7 @@ def run_inventory(api, state_path, *, expected_user, target=25, max_steps=100000
                         if hasattr(api, "audit_step"):
                             for step in raw_steps:
                                 kind = step.get("block", {}).get("name")
-                                if kind in SUPPORTED and len(report["api_samples"]) < 20 and sum(x["type"] == kind for x in report["api_samples"]) < 3:
+                                if kind in (task_types or SUPPORTED) and len(report["api_samples"]) < 20 and sum(x["type"] == kind for x in report["api_samples"]) < 3:
                                     sample = api.audit_step(step["id"])
                                     sample.update(type=kind, checked_at=stamp())
                                     report["api_samples"].append(sample)
@@ -422,11 +433,11 @@ def run_inventory(api, state_path, *, expected_user, target=25, max_steps=100000
                         pending = [s for s in raw_steps if s["id"] not in old
                                    or old[s["id"]].get("source_fingerprint") != hashes[s["id"]]
                                    or old[s["id"]]["reason"] in {"candidate_dataset_not_checked", "prior_unknown_or_pending_verdict"}]
-                        fresh = hydrate(api, pending)
+                        fresh = hydrate(api, pending, task_types)
                         refreshed = {}
                         for step in fresh:
                             limit()
-                            item = evaluate(api, cp, step, cid, section_id, state)
+                            item = evaluate(api, cp, step, cid, section_id, state, task_types)
                             item["source_fingerprint"] = hashes[step["id"]]
                             refreshed[step["id"]] = item
                         items = [refreshed[s["id"]] if s["id"] in refreshed else old[s["id"]] for s in raw_steps]
@@ -473,6 +484,7 @@ def run_inventory(api, state_path, *, expected_user, target=25, max_steps=100000
             report["traversal_skips"] = report["expected_exclusions"] + report["read_errors"]
             report["candidate_days_upper_bound"] = report["candidates"] // target if report["inventory_complete"] else None
             report["inventory_note"] = "Counts apply only to audit_scope. Potential new candidates, not guaranteed solvable tasks. No fresh attempts or LLM calls."
+            report["stepik_api"] = api.metrics_snapshot() if hasattr(api, "metrics_snapshot") else {}
             report["per_course"] = {}
             for item in report["items"]:
                 group = report["per_course"].setdefault(str(item["course"]), {"types": {}, "reasons": {}, "candidates": 0})
@@ -481,6 +493,7 @@ def run_inventory(api, state_path, *, expected_user, target=25, max_steps=100000
                     group[key][item[field]] = group[key].get(item[field], 0) + 1
                 group["candidates"] += item["reason"] == "candidate_dataset_not_checked"
             folder = state_path.parent / "reports"
+            publish_report(state_path.parent, report, run_id)
             save_state(folder / (report["started_at"].replace(":", "-") + ".json"), report)
             save_state(folder / "latest-dry-run.json", report)
             print(json.dumps({k: report[k] for k in ("mode", "audit_scope", "scanned", "candidates", "candidate_types", "inventory_complete", "account_inventory_complete", "submissions_sent", "stop_reason")}), flush=True)

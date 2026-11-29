@@ -94,6 +94,22 @@ class AuditTests(unittest.TestCase):
     def report(self):
         return json.loads((self.path.parent / "reports/latest-dry-run.json").read_text())
 
+    def test_choice_audit_excludes_other_types_without_history_gets_and_cannot_authorize_them(self):
+        api = AuditAPI()
+        api.resources["steps"][1]["block"]["name"] = "string"
+        report = self.run_audit(api, course_ids=[5], task_types={"choice"})
+        self.assertTrue(report["inventory_complete"])
+        self.assertEqual(report["audited_task_types"], ["choice"])
+        self.assertNotIn(("step_history", 2), api.calls)
+        self.assertEqual(report["candidate_types"], {"choice": 2})
+        self.assertEqual(report["expected_exclusion_reasons"]["task_type_not_selected"], 1)
+        validate_inventory(report, 42, [5], task_types={"choice"})
+        with self.assertRaisesRegex(ValueError, "does_not_cover_task_types"):
+            validate_inventory(report, 42, [5], task_types={"string"})
+        # The old broader audit uses its separate checkpoint and still checks string.
+        broad = self.run_audit(AuditAPI(), course_ids=[5])
+        self.assertEqual(broad["candidates"], 3)
+
     def test_interrupt_history_resumes_without_fetching_verified_attempt_pages(self):
         first = AuditAPI()
         first.interrupt_history = 12

@@ -12,16 +12,25 @@ DEFAULT_ENV = Path.home() / ".config/stepik-daily-bot/stepik.env"
 DEFAULT_STATE = Path.home() / ".local/state/stepik-daily-bot"
 
 
-def load_env(path):
+def read_env(path):
     path = Path(path)
     if not path.exists():
-        return  # systemd may supply the environment instead
+        return {}  # systemd may supply the environment instead
     if path.is_symlink() or stat.S_IMODE(path.stat().st_mode) & 0o077:
         raise ValueError("env_file_must_be_private_chmod_600")
+    values = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         key, separator, value = line.partition("=")
         if not separator or key not in ALLOWED or not re.fullmatch(r"[^\s'\"`$\\]+", value):
             raise ValueError("invalid_env_file")
+        if key in values:
+            raise ValueError("duplicate_env_key")
+        values[key] = value
+    return values
+
+
+def load_env(path):
+    for key, value in read_env(path).items():
         os.environ.setdefault(key, value)
