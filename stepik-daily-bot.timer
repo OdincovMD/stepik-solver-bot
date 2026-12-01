@@ -1,5 +1,5 @@
 [Unit]
-Description=Start Stepik bot daily at 05:00 UTC (08:00 Moscow)
+Description=Run Stepik solver daily at 05:00 UTC
 
 [Timer]
 OnCalendar=*-*-* 05:00:00 UTC

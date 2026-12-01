@@ -1,7 +1,7 @@
 [Unit]
-Description=Daily local Stepik practice bot
-After=network-online.target raspberry-llm-gateway.service hardbox-vpn.service
-Wants=network-online.target raspberry-llm-gateway.service hardbox-vpn.service
+Description=Stepik solver bot
+After=network-online.target
+Wants=network-online.target
 ConditionPathExists=@HOME_DIR@/.config/stepik-daily-bot/stepik.env
 StartLimitIntervalSec=1h
 StartLimitBurst=3

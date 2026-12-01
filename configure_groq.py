@@ -9,31 +9,8 @@ import tempfile
 import warnings
 from pathlib import Path
 
-from config import DEFAULT_ENV, load_env
+from config import DEFAULT_ENV, load_env, read_env, private_text
 from groq_solver import BASE, MODEL, GroqModel
-
-
-def private_text(path, text):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    path.parent.chmod(0o700)
-    if path.is_symlink():
-        raise ValueError("private_config_symlink_forbidden")
-    fd, name = tempfile.mkstemp(prefix=".provider-", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w") as stream:
-            stream.write(text)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(name, path)
-        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
 
 
 def activate(env_file, key_file, proxy_url):
@@ -41,8 +18,10 @@ def activate(env_file, key_file, proxy_url):
     env_file = Path(env_file)
     load_env(env_file)
     identity = GroqModel(key_file=key_file, proxy_url=proxy_url).preflight()
+    current = read_env(env_file)
     updates = {"LLM_PROVIDER": "groq", "LLM_MODEL": MODEL, "LLM_BASE_URL": BASE,
-               "LLM_API_KEY_FILE": str(key_file), "LLM_MAX_TOKENS": "4096", "DAILY_TARGET": "25"}
+               "LLM_API_KEY_FILE": str(key_file), "LLM_MAX_TOKENS": "4096",
+               "DAILY_TARGET": current.get("DAILY_TARGET", "25")}
     if proxy_url:
         updates["LLM_PROXY_URL"] = proxy_url
     if any(not re.fullmatch(r"[^\s'\"`$\\]+", value) for value in updates.values()):
@@ -78,15 +57,18 @@ def install_key(env_file, key_file, key, proxy_url):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV)
-    parser.add_argument("--key-file", type=Path, default=Path.home() / ".config/stepik-daily-bot/groq.key")
-    parser.add_argument("--proxy-url", default="http://127.0.0.1:10809")
+    parser.add_argument("--key-file", type=Path)
+    parser.add_argument("--proxy-url", help="Optional explicit loopback proxy; empty string selects direct access")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--use-existing-key", action="store_true", help="Validate and activate a key already saved privately")
     modes.add_argument("--check-only", action="store_true", help="GET-only authentication check; no config or Stepik changes")
     args = parser.parse_args()
     try:
+        values = read_env(args.env_file)
+        key_file = args.key_file or (Path(values["LLM_API_KEY_FILE"]) if values.get("LLM_PROVIDER") == "groq" and values.get("LLM_API_KEY_FILE") else args.env_file.parent / "groq.key")
+        proxy_url = (args.proxy_url if args.proxy_url is not None else values.get("LLM_PROXY_URL")) or None
         if args.check_only:
-            identity = GroqModel(key_file=args.key_file, proxy_url=args.proxy_url or None).preflight()
+            identity = GroqModel(key_file=key_file, proxy_url=proxy_url).preflight()
         else:
             if not args.use_existing_key:
                 if not sys.stdin.isatty():
@@ -95,11 +77,12 @@ def main():
                 key = getpass.getpass("Groq API key (hidden): ").strip()
                 if not re.fullmatch(r"gsk_[A-Za-z0-9_-]{20,}", key):
                     raise ValueError("invalid_groq_key_format")
-                identity = install_key(args.env_file, args.key_file, key, args.proxy_url or None)
+                identity = install_key(args.env_file, key_file, key, proxy_url)
             else:
-                identity = activate(args.env_file, args.key_file, args.proxy_url or None)
+                identity = activate(args.env_file, key_file, proxy_url)
         print(json.dumps({"provider": identity["provider"], "model": identity["name"],
-                          "authenticated": True, "activated": not args.check_only, "daily_target": 25}))
+                          "authenticated": True, "activated": not args.check_only,
+                          "daily_target": int(values.get("DAILY_TARGET", "25"))}))
         return 0
     except Exception as exc:
         # Never echo third-party exception strings or HTTP bodies.

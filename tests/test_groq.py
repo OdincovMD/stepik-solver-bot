@@ -172,7 +172,7 @@ class GroqTests(unittest.TestCase):
             factory.return_value.preflight.return_value = {"provider": "groq", "name": MODEL}
             activate(env, self.key, "http://127.0.0.1:10809")
         self.assertIn("STEPIK_CLIENT_SECRET=OFFLINE_SECRET\n", env.read_text())
-        self.assertIn("DAILY_TARGET=25\n", env.read_text())
+        self.assertIn("DAILY_TARGET=26\n", env.read_text())
         self.assertEqual(env.stat().st_mode & 0o777, 0o600)
 
 

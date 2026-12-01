@@ -2,6 +2,7 @@
 import os
 import re
 import stat
+import tempfile
 from pathlib import Path
 
 ALLOWED = {"STEPIK_CLIENT_ID", "STEPIK_CLIENT_SECRET", "STEPIK_EXPECTED_USER_ID",
@@ -34,3 +35,30 @@ def read_env(path):
 def load_env(path):
     for key, value in read_env(path).items():
         os.environ.setdefault(key, value)
+
+
+def private_text(path, text, *, replace=True):
+    """Publish a 0600 file atomically, optionally requiring an unused name."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.parent.chmod(0o700)
+    if path.is_symlink():
+        raise ValueError("private_config_symlink_forbidden")
+    fd, name = tempfile.mkstemp(prefix=".config-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if replace:
+            os.replace(name, path)
+        else:
+            os.link(name, path)  # Atomic no-overwrite publication, including racing setup processes.
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)

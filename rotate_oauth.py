@@ -3,15 +3,13 @@ import argparse
 import getpass
 import hashlib
 import json
-import os
 import re
 import sys
-import tempfile
 import warnings
 from pathlib import Path
 
 from bot import safe_error, utcnow
-from config import DEFAULT_ENV, DEFAULT_STATE, read_env
+from config import DEFAULT_ENV, DEFAULT_STATE, read_env, private_text
 from stepik import Stepik
 from storage import load_state, save_state, state_lock
 
@@ -52,21 +50,9 @@ def rotate(env_file, client, secret, factory=Stepik):
         updates = {"STEPIK_CLIENT_ID": client, "STEPIK_CLIENT_SECRET": secret}
         rows = [line for line in old_bytes.decode().splitlines() if line.partition("=")[0] not in updates]
         rows.extend(key + "=" + value for key, value in updates.items())
-        fd, name = tempfile.mkstemp(dir=path.parent, prefix=".oauth-rotation-")
-        try:
-            with os.fdopen(fd, "w") as out:
-                out.write("\n".join(rows) + "\n"); out.flush(); os.fsync(out.fileno())
-            if path.is_symlink() or path.read_bytes() != old_bytes:
-                raise ValueError("oauth_config_changed_during_validation")
-            os.replace(name, path)
-            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
-        finally:
-            if os.path.exists(name):
-                os.unlink(name)
+        if path.is_symlink() or path.read_bytes() != old_bytes:
+            raise ValueError("oauth_config_changed_during_validation")
+        private_text(path, "\n".join(rows) + "\n")
         receipt = {"changed_at": utcnow().isoformat(), **result,
                    "previous_client_fingerprint": hashlib.sha256(values["STEPIK_CLIENT_ID"].encode()).hexdigest()[:16],
                    "new_client_fingerprint": hashlib.sha256(client.encode()).hexdigest()[:16],

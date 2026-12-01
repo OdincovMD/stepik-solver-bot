@@ -1,29 +1,80 @@
-# Stepik daily bot
+# Stepik Solver Bot
 
-Цель — **25 новых подтверждённых правильных шагов в UTC-день**.
-29 ноября 2026 получено **25/25**, отправлено 29 ответов: 25 accepted, 4 wrong.
-Все 25 повторно проверены живым Stepik API: аккаунт/attempt/submission,
-`correct`, `score=1`, пройденный шаг и серверное время.
+[Русский](README.ru.md) · [Setup](docs/getting-started.md) · [Operations](docs/operations.md) · [Architecture](docs/architecture.md)
 
-Бот использует **Groq / `openai/gpt-oss-120b`** через существующий VPN-прокси Pi.
-В ежедневный профиль включены только задания `choice`. Таймер включён на
-**05:00 UTC / 08:00 Москвы**. Секреты, state и отчёты остаются только на Pi.
-Локальная raspberry-llm работает отдельно; модель и VPN не перенастраивались.
+A small Python CLI that audits **your own Stepik courses**, asks a language model
+for answers, and counts only newly solved steps confirmed by Stepik as
+`correct`, `score=1`, with passed progress.
 
-Перед изменениями читать [docs/README.md](docs/README.md).
-Текущая точка продолжения: [проверка эксплуатации и OAuth](docs/SESSION-2026-11-29-OPERATIONS.md).
-Результаты пилота: [SESSION-2026-11-29.md](docs/SESSION-2026-11-29.md).
-Полный reboot и будущее срабатывание таймера ещё не проверены.
+The default goal is **25 new correct steps per UTC day**. The recommended profile
+is `choice` (single and multiple choice). Groq runs the model remotely; no GPU,
+local model download, Raspberry Pi, VPN or public web server is required.
 
-Аудит возобновляется по checkpoint, привязанному к аккаунту и параметрам.
-Каждый курс проверяется перед отправками; неполный аудит не разрешает запись.
-Успехи считаются по уникальным новым шагам, wrong/pending/старые решения не входят.
-Неопределённый POST требует GET-reconcile, повторная отправка запрещена.
+## Bring your own credentials
 
-В `raspberry-llm/` сохранены сопутствующие исходники локального inference-сервиса,
-защищённого шлюза и документация его устройства. Веса и секреты остаются на Pi.
+Every installation uses its owner's:
+
+- Stepik OAuth application: Client ID and Client Secret, plus the expected Stepik user ID.
+- Groq API key with access to `openai/gpt-oss-120b`.
+
+There is no shared key, account, proxy or hosted backend. Questions and answer
+options are sent to Groq; Stepik OAuth credentials stay on your machine.
+The project neither supplies model access nor guarantees that every task can be solved.
+
+## Quick start
+
+Python **3.11+**, a POSIX system (Linux recommended), and `venv` are required.
+Systemd is optional and used only for the daily schedule on Linux.
+
+```bash
+git clone https://github.com/OdincovMD/stepik-solver-bot.git
+cd stepik-solver-bot
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python configure.py
+```
+
+The interactive wizard hides credential input, checks the Stepik identity and
+Groq access, and creates private files under `~/.config/stepik-daily-bot/`.
+Existing configuration is preserved. Setup creates no Stepik attempts or answers
+and does not enable a timer.
+
+Start with a **read-only** audit of one of your enrolled courses. Replace `COURSE_ID`
+with its numeric ID:
+
+```bash
+.venv/bin/python bot.py --check-account
+.venv/bin/python bot.py --dry-run --course-id COURSE_ID --task-type choice
+```
+
+Candidates are potential tasks, not proven solutions. Follow the
+[staged first-run guide](docs/getting-started.md) for a one-answer canary, manual
+verification, a three-answer trial, and explicit daily authorization.
+The daily timer is enabled only after these checks and a verified target day.
+
+## What the bot does
+
+- Resumes audits using account/scope/profile-bound checkpoints.
+- Checks current course access, step progress and history before answering.
+- Validates model JSON locally; counts only full, confirmed new successes.
+- Persists a write-ahead journal and reconciles uncertain requests using GET.
+- Binds each worker report to its invocation; a missing report is an error.
+- Records audit, model and Stepik HTTP timing separately.
+- Stops at the daily goal, attempt budget, unresolved write or UTC cutoff.
+
+Wrong answers and skips are possible. The default budget is 100 new attempts per
+UTC day, with one active writer. Do not copy another user's state or credentials.
+
+The Groq adapter is deliberately limited to one tested model and strict JSON output.
+An [optional existing local llama.cpp setup](docs/local-model.md) is supported separately.
+
+## Development
 
 ```bash
 python3 -m unittest discover -s tests -q
-python3 scripts/package.py
+python3 scripts/package.py --check
 ```
+
+Tests use synthetic credentials, tasks and transports. They need no Stepik/Groq
+keys. See [CONTRIBUTING](CONTRIBUTING.md), [SECURITY](SECURITY.md), and
+[CHANGELOG](CHANGELOG.md). Licensed under [MIT](LICENSE).

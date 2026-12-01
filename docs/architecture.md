@@ -1,0 +1,47 @@
+# Architecture
+
+```text
+systemd timer (optional)
+  → daily.py
+    → reconcile saved writes
+    → audit.py: complete read-only course/profile inventory
+    → bot.py: fresh access/progress/history checks
+      → Groq HTTPS chat/completions (strict JSON)
+      → validate reply locally
+      → Stepik attempt / submission / verdict / progress
+      → fsync journal and count confirmed new successes
+```
+
+`stepik.py` authenticates using the installation owner's OAuth application,
+validates account identity, and records timing without URLs containing IDs or
+response bodies. An explicit read-only flag rejects attempt/submission writes.
+OAuth token acquisition itself is an authentication POST.
+
+`audit.py` stores account/scope/parameter-bound SQLite checkpoints. History pages
+and sections can be resumed. Changed manifests or history anchors trigger the
+necessary refresh; cache absence never proves that a step is new. API errors
+are separate from expected exclusions. A choice audit covers all accessible
+sections for that profile and cannot authorize other task types.
+
+`groq_solver.py` is pinned to `openai/gpt-oss-120b` and the official HTTPS endpoint.
+It uses strict JSON Schema, medium reasoning, a 4096-token completion budget and
+no streaming. It bounds 429 Retry-After waiting and rejects truncated/invalid
+outputs. Task input is bounded to 24000 UTF-8 bytes. No SDK or local weights are
+needed. Provider metadata and prompt version form the model binding; a remote
+weights SHA cannot be verified.
+
+`bot.py` rechecks fresh Stepik progress/history before creating an attempt and
+again before submitting. `sending` plus the reply is persisted before POST.
+Uncertain writes are reconciled via GET without blind replay. Only a new,
+owned `correct` with full score, passed progress and consistent server time enters
+the UTC-day count. Failed and pending results do not count.
+
+`daily.py` starts with reconcile, audits a course, and passes its exact report to
+the write worker. Every child has a random run ID and a unique report. The parent
+checks mode/account/day/course/timestamps and exit status. Missing worker output
+is an error; shared `latest` files do not determine the current child's outcome.
+The daily plan can move among the account's enrolled courses as inventory depletes.
+
+Private state is installation-specific. Copying another user's success markers
+or changing an account/model/profile is not a valid way to authorize automation.
+The staged user flow and daily target-day proof are checked in code.

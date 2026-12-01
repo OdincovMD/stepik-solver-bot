@@ -80,7 +80,7 @@ class GatewayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "key_file_must_be_private"):
             solver.headers()
         with self.assertRaisesRegex(ValueError, "authenticated_local_gateway"):
-            ChatModel(base_url="https://skin-cancer-ai.ru/v1")
+            ChatModel(base_url="https://example.invalid/v1")
 
     def test_choice_schema_matches_five_live_options_and_preserves_abstention(self):
         step = {"block": {"name": "choice", "text": "Synthetic question"}}
