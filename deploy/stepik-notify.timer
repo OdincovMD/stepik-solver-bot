@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Stepik notification outbox every five minutes
+
+[Timer]
+OnCalendar=*-*-* *:0/5:00 UTC
+Persistent=true
+Unit=stepik-notify.service
+
+[Install]
+WantedBy=timers.target

@@ -60,6 +60,7 @@ The daily timer is enabled only after these checks and a verified target day.
 - Persists a write-ahead journal and reconciles uncertain requests using GET.
 - Binds each worker report to its invocation; a missing report is an error.
 - Records audit, model and Stepik HTTP timing separately.
+- Offers optional [Telegram summaries and a deadline watchdog](docs/telegram.md).
 - Stops at the daily goal, attempt budget, unresolved write or UTC cutoff.
 
 Wrong answers and skips are possible. The default budget is 100 new attempts per

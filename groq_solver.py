@@ -27,8 +27,8 @@ class GroqModel:
             raise ValueError("explicit_supported_groq_endpoint_required")
         if not 128 <= max_tokens <= 8192:
             raise ValueError("invalid_groq_output_limit")
-        if proxy_url and not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", proxy_url):
-            raise ValueError("groq_proxy_must_be_explicit_loopback_http")
+        if proxy_url and not re.fullmatch(r"(?:http|socks5h)://127\.0\.0\.1:[0-9]{1,5}", proxy_url):
+            raise ValueError("groq_proxy_must_be_explicit_loopback")
         self.model, self.base = model, BASE
         self.key_file = Path(key_file or Path.home() / ".config/stepik-daily-bot/groq.key")
         self.session = session or requests.Session()

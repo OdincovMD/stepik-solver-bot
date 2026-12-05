@@ -1,0 +1,18 @@
+[Unit]
+Description=Check Stepik daily target independently of the solver
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=@HOME_DIR@/.config/stepik-daily-bot/telegram.json
+ConditionPathExists=@HOME_DIR@/.config/stepik-daily-bot/stepik.env
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@PROJECT_DIR@
+ExecStart="@PROJECT_DIR@/.venv/bin/python" "@PROJECT_DIR@/notify.py" --watchdog
+TimeoutStartSec=3min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+Environment=PYTHONUNBUFFERED=1

@@ -5,27 +5,11 @@ import subprocess
 from datetime import datetime, time as daytime, timezone
 from pathlib import Path
 
-from bot import count_today, full_score, safe_error, utcnow
+from bot import full_score, safe_error, utcnow
 from config import DEFAULT_ENV, DEFAULT_STATE, read_env
 from stepik import Stepik, is_solved, parse_time
 from storage import load_state, save_state
-
-
-def summarize(state, day, target):
-    jobs = list(state["jobs"].values()) + [j for values in state.get("job_history", {}).values() for j in values]
-    intents, submissions = set(), set()
-    for job in jobs:
-        sent = job.get("sent_at")
-        if not sent or parse_time(sent).date().isoformat() != day:
-            continue
-        intents.add((job.get("attempt_id"), sent))
-        if job.get("submission_id"):
-            submissions.add(job["submission_id"])
-    accepted = count_today(state, day)
-    return {"utc_day": day, "accepted": accepted, "target": target, "shortfall": max(0, target - accepted),
-            "post_intents": len(intents), "confirmed_submissions": len(submissions),
-            "submission_count_exact": len(intents) == len(submissions),
-            "unresolved_count": sum(j.get("phase") == "sending" for j in state["jobs"].values())}
+from reporting import summarize
 
 
 def verify(api, state, day, expected):

@@ -9,22 +9,29 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parent.parent
 FILES = [
     "README.md", "README.ru.md", "LICENSE", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md",
-    "docs/README.md", "docs/getting-started.md", "docs/operations.md", "docs/architecture.md", "docs/local-model.md",
+    "docs/README.md", "docs/getting-started.md", "docs/operations.md", "docs/architecture.md", "docs/local-model.md", "docs/telegram.md",
     "bot.py", "audit.py", "stepik.py", "solver.py", "groq_solver.py", "storage.py", "config.py",
-    "configure.py", "configure_groq.py", "rotate_oauth.py", "daily.py", "daily_status.py", "run_reports.py",
+    "configure.py", "configure_groq.py", "rotate_oauth.py", "daily.py", "daily_status.py", "run_reports.py", "reporting.py",
+    "notify.py", "configure_telegram.py", "notifications/__init__.py", "notifications/domain.py",
+    "notifications/source.py", "notifications/telegram.py", "notifications/configuration.py",
+    "notifications/application.py", "notifications/delivery.py",
+    "notifications/ports.py",
     "requirements.txt", ".env.example", ".gitignore", "stepik-daily-bot.service", "stepik-daily-bot.timer",
     "scripts/install-systemd.sh", "scripts/package.py", ".github/workflows/tests.yml",
+    "scripts/install-notifications.sh", "deploy/stepik-notify.service", "deploy/stepik-notify.timer",
+    "deploy/stepik-watchdog.service", "deploy/stepik-watchdog.timer",
     "tests/test_bot.py", "tests/test_integration.py", "tests/test_gateway.py", "tests/test_audit.py",
     "tests/test_groq.py", "tests/test_daily.py", "tests/test_operations.py", "tests/test_setup.py",
+    "tests/test_notifications.py", "tests/test_telegram.py",
 ]
 OUTPUT = ROOT / "dist/stepik-solver-bot.zip"
-SECRET_PATTERN = re.compile(rb"gsk_[A-Za-z0-9_-]{20,}|llm_[A-Za-z0-9_-]{32,}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----")
+SECRET_PATTERN = re.compile(rb"gsk_[A-Za-z0-9_-]{20,}|llm_[A-Za-z0-9_-]{32,}|[1-9][0-9]{5,19}:[A-Za-z0-9_-]{20,128}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----")
 
 
 def sources():
     if len(FILES) != len(set(FILES)):
         raise ValueError("duplicate_package_source")
-    expected_python = {p.relative_to(ROOT).as_posix() for pattern in ("*.py", "tests/test_*.py", "scripts/*.py") for p in ROOT.glob(pattern)}
+    expected_python = {p.relative_to(ROOT).as_posix() for pattern in ("*.py", "tests/test_*.py", "scripts/*.py", "notifications/*.py") for p in ROOT.glob(pattern)}
     if not expected_python <= set(FILES):
         raise ValueError("python_source_missing_from_allowlist")
     result = {}

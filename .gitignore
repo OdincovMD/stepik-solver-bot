@@ -20,6 +20,8 @@ account-check.json
 model-identity.json
 daily-plan.json
 oauth-rotation.json
+telegram.json
+telegram.key
 reviewed-draft*.json
 reviewed-canary-verification.json
 lesson-grounding.json

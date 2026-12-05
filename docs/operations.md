@@ -68,7 +68,7 @@ GET-only validation of the configured Groq key:
 This inherits the configured private key path and explicit proxy. To replace the
 Groq key interactively, run `configure_groq.py` without a mode. Existing OAuth and
 daily target are retained. The candidate key is checked before replacement.
-`--proxy-url ''` selects direct access; an explicit loopback URL configures a proxy.
+`--proxy-url ''` selects direct access; an explicit loopback HTTP/SOCKS5h URL configures a proxy.
 
 To replace the Stepik OAuth application after creating your own new application:
 

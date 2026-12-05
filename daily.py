@@ -100,7 +100,7 @@ def run_daily(api, model, state_path, plan, expected, target, env_file=DEFAULT_E
     root = state_path.parent
     started = time.monotonic()
     day = utcnow().date().isoformat()
-    report = {"mode": "daily", "started_at": utcnow().isoformat(), "utc_day": day,
+    report = {"mode": "daily", "account": expected, "started_at": utcnow().isoformat(), "utc_day": day,
               "target": target, "accepted": 0, "submissions_sent": 0, "submission_count_complete": True,
               "courses": [], "workers": [],
               "stop_reason": "inventory_exhausted"}

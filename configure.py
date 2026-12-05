@@ -75,7 +75,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV)
     parser.add_argument("--provider", choices=["groq", "local"], default="groq")
-    parser.add_argument("--proxy-url", help="Optional explicit http://127.0.0.1:PORT proxy")
+    parser.add_argument("--proxy-url", help="Optional explicit http:// or socks5h://127.0.0.1:PORT proxy")
     parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE)
     parser.add_argument("--daily-target", type=int, default=25)
     args = parser.parse_args()

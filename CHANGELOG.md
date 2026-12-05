@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Telegram notifications
+
+- Separate notification domain, read-only day facts, durable outbox and Telegram adapter.
+- Independent result polling and UTC deadline watchdog; solver never depends on Telegram.
+- Hidden token input and nonce pairing to a private chat, optional existing VPN proxy.
+- No shared credentials; whole-host outage monitoring remains an external responsibility.
+
 ## Unreleased — public setup and repository cleanup
 
 - MIT license, English/Russian entry points and general installation/operations docs.

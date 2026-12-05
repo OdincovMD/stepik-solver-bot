@@ -30,4 +30,4 @@ jobs:
       - name: Check distribution
         run: python scripts/package.py --check
       - name: Shell syntax
-        run: bash -n scripts/install-systemd.sh
+        run: bash -n scripts/install-systemd.sh scripts/install-notifications.sh

@@ -45,3 +45,11 @@ The daily plan can move among the account's enrolled courses as inventory deplet
 Private state is installation-specific. Copying another user's success markers
 or changing an account/model/profile is not a valid way to authorize automation.
 The staged user flow and daily target-day proof are checked in code.
+
+Optional [notifications](telegram.md) form a separate boundary. A read-only adapter
+turns journal/report data into day facts. Pure policy produces a safe event, an
+independent outbox persists delivery state, and the Telegram adapter handles HTTP.
+Neither policy nor transport imports the solver, Stepik or model adapters.
+The notification poller and deadline watchdog are scheduled independently; their
+failure cannot change solving or grading. Whole-host failure needs an external
+monitor and is not detectable reliably from that same host.

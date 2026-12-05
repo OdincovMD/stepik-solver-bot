@@ -49,6 +49,10 @@ def models():
 
 
 class GroqTests(unittest.TestCase):
+    def test_explicit_loopback_socks_proxy_is_supported(self):
+        model = GroqModel(proxy_url="socks5h://127.0.0.1:11808")
+        self.assertEqual(model.proxies, {"https": "socks5h://127.0.0.1:11808"})
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

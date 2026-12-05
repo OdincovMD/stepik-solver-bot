@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for a missed Stepik target at the configured UTC deadline
+
+[Timer]
+OnCalendar=*-*-* @DEADLINE_UTC@:00 UTC
+Persistent=true
+Unit=stepik-watchdog.service
+
+[Install]
+WantedBy=timers.target

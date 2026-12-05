@@ -9,6 +9,7 @@
 - [Эксплуатация](operations.md) — таймер, диагностика, восстановление, смена credentials.
 - [Архитектура](architecture.md) — компоненты, авторизация, checkpoints и ограничения.
 - [Локальная модель](local-model.md) — необязательная совместимость с уже работающим сервисом.
+- [Telegram-оповещения](telegram.md) — независимый итог дня, очередь доставки и сторож недобора.
 - [Разработка](../CONTRIBUTING.md), [безопасность](../SECURITY.md), [изменения](../CHANGELOG.md).
 
 В текущем дереве нет личных session-журналов, данных развёртывания и копии отдельного
@@ -51,6 +52,9 @@ model binding требует новых живых проб. Удалённый 
 | solver.py / groq_solver.py | Валидация ответов, локальный и Groq adapters |
 | daily.py / run_reports.py | Ежедневный orchestration и отдельные worker reports |
 | daily_status.py | Read-only повторная проверка дня |
+| reporting.py | Чистые запросы к подтверждениям в журнале без сети и записи |
+| notifications/ | Отдельный домен оповещений: policy, read source, outbox, Telegram adapter |
+| notify.py / configure_telegram.py | Composition CLI и скрытая привязка Telegram-чата |
 | storage.py | Flock и атомарный WAL/state |
 | scripts/ | Установка systemd и проверяемый source-only ZIP |
 | tests/ | Искусственные задачи/аккаунты/transports; реальных ключей не требуется |
@@ -61,6 +65,7 @@ model binding требует новых живых проб. Удалённый 
 python3 -m unittest discover -s tests -q
 python3 scripts/package.py --check
 bash -n scripts/install-systemd.sh
+bash -n scripts/install-notifications.sh
 ```
 
 CI выполняет офлайн-проверки. Его успех не означает живую проверку чужого аккаунта,

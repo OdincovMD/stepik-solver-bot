@@ -2,7 +2,7 @@
 
 Use your own Stepik account and your own Groq key. Python 3.11+ on Linux/POSIX is
 required; systemd is only needed for scheduling. There is one runtime dependency,
-`requests`. No database server, container or local model is required.
+`requests` with its lightweight SOCKS extra. No database server, container or local model is required.
 
 ## 1. Create your credentials
 
@@ -48,7 +48,7 @@ overwritten by first setup. Custom `--env-file`, `--state-dir`, and `--daily-tar
 are available; use the same `--env-file` in subsequent manual commands.
 The systemd installer uses the default per-user configuration path.
 
-If your environment requires an **already configured** local HTTP proxy:
+If your environment requires an **already configured** local HTTP or SOCKS5h proxy:
 
 ```bash
 .venv/bin/python configure.py --proxy-url http://127.0.0.1:8080
