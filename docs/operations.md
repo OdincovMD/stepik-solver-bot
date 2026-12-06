@@ -9,7 +9,7 @@ Do not delete `progress.json` or checkpoint SQLite files during an update.
 Replace DAY with an ISO UTC date, for example YYYY-MM-DD:
 
 ```bash
-.venv/bin/python daily_status.py --day DAY --verify
+.venv/bin/stepik-solver status --day DAY --verify
 ```
 
 This rechecks saved correct submissions, attempts, ownership, step progress and
@@ -40,7 +40,7 @@ Exit 2 is a normal budget/time/inventory shortfall. Error exit 3 retries after
 Only one writer is allowed. After an interrupted or uncertain submission:
 
 ```bash
-.venv/bin/python bot.py --reconcile
+.venv/bin/stepik-solver bot --reconcile
 ```
 
 Reconcile does not create attempts or send answers. An unresolved POST stays in
@@ -53,7 +53,7 @@ sudo systemctl stop stepik-daily-bot.service
 ```
 
 Installing units with `bash scripts/install-systemd.sh` leaves the timer disabled.
-Use `--enable` only after successful checks and `daily.py --authorize`. Unit templates
+Use `--enable` only after successful checks and `stepik-solver daily --authorize`. Unit templates
 require only network-online; optional local proxy/model services are your deployment's
 responsibility. Add their ordering through a systemd drop-in when needed.
 
@@ -62,19 +62,19 @@ responsibility. Add their ordering through a systemd drop-in when needed.
 GET-only validation of the configured Groq key:
 
 ```bash
-.venv/bin/python configure_groq.py --check-only
+.venv/bin/stepik-solver configure-groq --check-only
 ```
 
 This inherits the configured private key path and explicit proxy. To replace the
-Groq key interactively, run `configure_groq.py` without a mode. Existing OAuth and
+Groq key interactively, run `stepik-solver configure-groq` without a mode. Existing OAuth and
 daily target are retained. The candidate key is checked before replacement.
 `--proxy-url ''` selects direct access; an explicit loopback HTTP/SOCKS5h URL configures a proxy.
 
 To replace the Stepik OAuth application after creating your own new application:
 
 ```bash
-.venv/bin/python rotate_oauth.py
-.venv/bin/python rotate_oauth.py --check-current
+.venv/bin/stepik-solver rotate-oauth
+.venv/bin/stepik-solver rotate-oauth --check-current
 ```
 
 It checks the same account and scopes before replacing just the two OAuth values.
@@ -90,3 +90,10 @@ state, proofs and checkpoints. Check upstream changes and run the offline suite.
 Changes to the prompt, model metadata, inference limits or task profile require
 new live probes; a source refactor alone does not reset successful proof records.
 Do not change credentials or reset a working timer just to update documentation.
+
+## Updating from the flat source layout
+
+The package now requires installation into the virtual environment. Follow the
+[migration procedure](development.md#updating-an-existing-installation) before
+removing old root scripts. Installed systemd units do not update merely because
+the checkout changed. Keep existing VPN dependencies and private state.

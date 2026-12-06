@@ -1,0 +1,18 @@
+[Unit]
+Description=Deliver Stepik daily notifications
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=@HOME_DIR@/.config/stepik-daily-bot/telegram.json
+ConditionPathExists=@HOME_DIR@/.config/stepik-daily-bot/stepik.env
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@PROJECT_DIR@
+ExecStart="@PROJECT_DIR@/.venv/bin/python" -m stepik_solver notify --poll
+TimeoutStartSec=3min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+Environment=PYTHONUNBUFFERED=1

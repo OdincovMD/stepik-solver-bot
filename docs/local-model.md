@@ -8,7 +8,7 @@ and are not installed or bundled by this repository.
 For this existing deployment, first setup can use:
 
 ```bash
-.venv/bin/python configure.py --provider local
+.venv/bin/stepik-solver setup --provider local
 ```
 
 Provide the gateway's own private bearer key in the generated `llm.key` path on

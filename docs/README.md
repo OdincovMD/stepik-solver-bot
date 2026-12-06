@@ -42,28 +42,27 @@ model binding требует новых живых проб. Удалённый 
 
 ## Карта исходников
 
-| Файл | Назначение |
+Исходники находятся в `src/stepik_solver/`. Подробная карта, правила зависимостей
+и переход со старых команд — в [руководстве разработчика](development.md).
+
+| Каталог | Ответственность |
 | --- | --- |
-| configure.py / config.py | Первичная настройка со своими ключами; приватная атомарная запись |
-| configure_groq.py / rotate_oauth.py | Проверка и замена credentials существующей установки |
-| stepik.py | HTTPS-клиент, ownership/progress/verdict и сетевые метрики |
-| audit.py | Возобновляемый GET-only аудит и безопасная полнота scope |
-| bot.py | Canary/trial/submit/reconcile и подтверждение новых решений |
-| solver.py / groq_solver.py | Валидация ответов, локальный и Groq adapters |
-| daily.py / run_reports.py | Ежедневный orchestration и отдельные worker reports |
-| daily_status.py | Read-only повторная проверка дня |
-| reporting.py | Чистые запросы к подтверждениям в журнале без сети и записи |
-| notifications/ | Отдельный домен оповещений: policy, read source, outbox, Telegram adapter |
-| notify.py / configure_telegram.py | Composition CLI и скрытая привязка Telegram-чата |
-| storage.py | Flock и атомарный WAL/state |
-| scripts/ | Установка systemd и проверяемый source-only ZIP |
-| tests/ | Искусственные задачи/аккаунты/transports; реальных ключей не требуется |
+| `domain/` | Проверка ответов, полнота аудита, квоты и подсчёт; без сети и файлов |
+| `application/` | Сценарии аудита, решения, ежедневного запуска и проверки |
+| `integrations/` | Клиенты Stepik, LLM и Telegram |
+| `infrastructure/` | Приватный конфиг, WAL/state, SQLite checkpoints и worker reports |
+| `notifications/` | Независимые правила оповещений, read-only источник и outbox |
+| `cli/` | Аргументы, интерактивный ввод и сборка зависимостей |
+| `shared/` | UTC, безопасные коды ошибок и стабильный digest |
+| `deploy/systemd/` | Все шаблоны служб и таймеров |
+| `tests/unit/`, `tests/integration/`, `tests/support/` | Проверки правил, совместной работы и искусственные данные |
+| `scripts/` | Установка systemd и source-only ZIP с явным allowlist |
 
 ## Проверки изменений
 
 ```bash
-python3 -m unittest discover -s tests -q
-python3 scripts/package.py --check
+.venv/bin/python -m unittest discover -s tests -t . -q
+.venv/bin/python scripts/package.py --check
 bash -n scripts/install-systemd.sh
 bash -n scripts/install-notifications.sh
 ```

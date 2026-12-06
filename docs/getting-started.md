@@ -22,8 +22,8 @@ The bot sends task text/options to this external model provider.
 git clone https://github.com/OdincovMD/stepik-solver-bot.git
 cd stepik-solver-bot
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python configure.py
+.venv/bin/python -m pip install .
+.venv/bin/stepik-solver setup
 ```
 
 Enter your Stepik Client ID, Client Secret, user ID and Groq key in your own
@@ -51,7 +51,7 @@ The systemd installer uses the default per-user configuration path.
 If your environment requires an **already configured** local HTTP or SOCKS5h proxy:
 
 ```bash
-.venv/bin/python configure.py --proxy-url http://127.0.0.1:8080
+.venv/bin/stepik-solver setup --proxy-url http://127.0.0.1:8080
 ```
 
 The project does not install or supply a proxy. There is no implicit author-specific
@@ -63,8 +63,8 @@ In the following commands, replace `COURSE_ID` with one of your enrolled course 
 Do not use the literal placeholder. Keep the profile `choice` for the first run.
 
 ```bash
-.venv/bin/python bot.py --check-account
-.venv/bin/python bot.py --dry-run --course-id COURSE_ID --task-type choice
+.venv/bin/stepik-solver bot --check-account
+.venv/bin/stepik-solver bot --dry-run --course-id COURSE_ID --task-type choice
 ```
 
 The audit saves resumable checkpoints. An interrupted or errored audit does not
@@ -77,7 +77,7 @@ a full-account history can be much larger.
 These commands **send answers**. Run the canary only after a complete audit:
 
 ```bash
-.venv/bin/python bot.py --canary --course-id COURSE_ID --task-type choice --max-submissions 1
+.venv/bin/stepik-solver bot --canary --course-id COURSE_ID --task-type choice --max-submissions 1
 ```
 
 Check its verdict in Stepik and its submission ID in the output. If it is wrong,
@@ -86,8 +86,8 @@ approved. A valid canary must be a new `correct`, full `score=1`, passed progres
 with matching ownership and server time. Record your visual check interactively:
 
 ```bash
-.venv/bin/python bot.py --approve-canary
-.venv/bin/python bot.py --trial --course-id COURSE_ID --task-type choice --max-submissions 3
+.venv/bin/stepik-solver bot --approve-canary
+.venv/bin/stepik-solver bot --trial --course-id COURSE_ID --task-type choice --max-submissions 3
 ```
 
 The trial sends at most three answers. It may produce fewer than three correct
@@ -100,7 +100,7 @@ After approving the canary and checking the trial, an explicit submit run can
 complete today's target, counting earlier accepted steps:
 
 ```bash
-.venv/bin/python bot.py --submit --course-id COURSE_ID --task-type choice
+.venv/bin/stepik-solver bot --submit --course-id COURSE_ID --task-type choice
 ```
 
 This stops at the daily target, attempt budget or an error. Re-audit another own
@@ -110,7 +110,7 @@ partial, pending and previously solved steps never count toward new successes.
 Only after a real, fully verified target day, authorize the daily plan:
 
 ```bash
-.venv/bin/python daily.py --authorize --prefer-course COURSE_ID --task-type choice
+.venv/bin/stepik-solver daily --authorize --prefer-course COURSE_ID --task-type choice
 bash scripts/install-systemd.sh --enable
 ```
 

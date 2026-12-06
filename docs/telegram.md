@@ -33,13 +33,13 @@
 В своём терминале на машине с ботом:
 
 ```bash
-.venv/bin/python configure_telegram.py
+.venv/bin/stepik-solver configure-telegram
 ```
 
 Если модель уже использует ваш локальный VPN/HTTP-прокси:
 
 ```bash
-.venv/bin/python configure_telegram.py --use-llm-proxy
+.venv/bin/stepik-solver configure-telegram --use-llm-proxy
 ```
 
 Или укажите существующий loopback HTTP- или SOCKS5h-прокси через `--proxy-url`.
@@ -66,7 +66,7 @@ Chat ID определяется автоматически и проверяе�
 ## 3. Проверка сообщения и включение
 
 ```bash
-.venv/bin/python notify.py --test
+.venv/bin/stepik-solver notify --test
 bash scripts/install-notifications.sh --enable
 ```
 
@@ -114,10 +114,10 @@ solver journal / daily reports (read only)
   → notifications.source: DayFacts
   → notifications.domain: правила и безопасный текст
   → notifications.application + delivery: отдельная очередь и повтор
-  → notifications.telegram: HTTPS Bot API через явный proxy
+  → integrations.telegram: HTTPS Bot API через явный proxy
 ```
 
 Чистые правила не импортируют файловую систему, Telegram, systemd или solver.
-Транспорт не знает о задачах, курсах и Stepik. `notify.py` связывает адаптеры.
-Единые read-only запросы к журналу находятся в `reporting.py`; `daily_status.py`
+Транспорт не знает о задачах, курсах и Stepik. `cli.notify` связывает адаптеры.
+Единые read-only запросы к журналу находятся в `domain.reporting`; `stepik-solver status`
 использует тот же подсчёт. Используется существующий HTTP-клиент requests с небольшим дополнением PySocks.

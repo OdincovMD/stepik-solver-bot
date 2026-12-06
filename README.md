@@ -30,8 +30,8 @@ Systemd is optional and used only for the daily schedule on Linux.
 git clone https://github.com/OdincovMD/stepik-solver-bot.git
 cd stepik-solver-bot
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python configure.py
+.venv/bin/python -m pip install .
+.venv/bin/stepik-solver setup
 ```
 
 The interactive wizard hides credential input, checks the Stepik identity and
@@ -43,8 +43,8 @@ Start with a **read-only** audit of one of your enrolled courses. Replace `COURS
 with its numeric ID:
 
 ```bash
-.venv/bin/python bot.py --check-account
-.venv/bin/python bot.py --dry-run --course-id COURSE_ID --task-type choice
+.venv/bin/stepik-solver bot --check-account
+.venv/bin/stepik-solver bot --dry-run --course-id COURSE_ID --task-type choice
 ```
 
 Candidates are potential tasks, not proven solutions. Follow the
@@ -69,10 +69,19 @@ UTC day, with one active writer. Do not copy another user's state or credentials
 The Groq adapter is deliberately limited to one tested model and strict JSON output.
 An [optional existing local llama.cpp setup](docs/local-model.md) is supported separately.
 
+## Repository layout
+
+Runtime code is in [`src/stepik_solver`](src/stepik_solver), unit/integration tests
+in [`tests`](tests), systemd templates in [`deploy/systemd`](deploy/systemd), and
+guides in [`docs`](docs/README.md). All commands use `stepik-solver`;
+`python -m stepik_solver` is equivalent inside the installed environment.
+See [development and migration](docs/development.md) for the module map.
+
 ## Development
 
 ```bash
-python3 -m unittest discover -s tests -q
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m unittest discover -s tests -t . -q
 python3 scripts/package.py --check
 ```
 

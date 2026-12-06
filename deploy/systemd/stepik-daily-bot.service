@@ -1,0 +1,25 @@
+[Unit]
+Description=Stepik solver bot
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=@HOME_DIR@/.config/stepik-daily-bot/stepik.env
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@PROJECT_DIR@
+ExecStart="@PROJECT_DIR@/.venv/bin/python" -m stepik_solver daily --run
+TimeoutStartSec=12h
+Restart=on-failure
+RestartSec=15min
+SuccessExitStatus=2
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

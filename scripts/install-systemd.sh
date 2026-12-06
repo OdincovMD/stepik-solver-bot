@@ -16,10 +16,10 @@ if [[ "$task_enable" == --enable ]]; then
 .venv/bin/python - <<'PY'
 import os
 from pathlib import Path
-from config import DEFAULT_ENV, DEFAULT_STATE, load_env
-from storage import load_state
-from solver import configured_model
-from bot import daily_authorized
+from stepik_solver.infrastructure.config import DEFAULT_ENV, DEFAULT_STATE, load_env
+from stepik_solver.infrastructure.journal import load_state
+from stepik_solver.integrations.llm.factory import configured_model
+from stepik_solver.domain.progress import daily_authorized
 load_env(DEFAULT_ENV)
 state = load_state(Path(os.getenv('STATE_DIR', str(DEFAULT_STATE))) / 'progress.json')
 marker = state.get('canary', {})
@@ -28,8 +28,8 @@ model = configured_model().preflight()['digest']
 account = int(os.getenv('STEPIK_EXPECTED_USER_ID', '0'))
 plan_path = Path.home() / '.config/stepik-daily-bot/daily-plan.json'
 if not plan_path.exists():
-    raise SystemExit('Run daily.py --authorize after a verified target day first.')
-from daily import read_plan
+    raise SystemExit('Run stepik-solver daily --authorize after a verified target day first.')
+from stepik_solver.application.daily import read_plan
 plan = read_plan(plan_path)
 target = int(os.getenv('DAILY_TARGET', '25'))
 if (not marker.get('submission_id')
@@ -39,7 +39,7 @@ if (not marker.get('submission_id')
     or plan.get('model_digest') != model or plan.get('account') != account or plan.get('target') != target
     or not daily_authorized(state, account, model, target, set(plan['task_types']))
     or any(j.get('phase') == 'sending' for j in state['jobs'].values())):
-    raise SystemExit('Require successful canary/trial and daily.py --authorize for this account/model/profile.')
+    raise SystemExit('Require successful canary/trial and stepik-solver daily --authorize for this account/model/profile.')
 PY
 fi
 task_tmp="$(mktemp -d)"
@@ -51,7 +51,7 @@ root, user, output, home = sys.argv[1:]
 if any(c in root + home for c in '\n\r"\\%'):
     raise SystemExit('Unsupported characters in project path')
 for name in ('stepik-daily-bot.service', 'stepik-daily-bot.timer'):
-    text = (Path(root) / name).read_text().replace('@PROJECT_DIR@', root).replace('@USER@', user).replace('@HOME_DIR@', home)
+    text = (Path(root) / "deploy/systemd" / name).read_text().replace('@PROJECT_DIR@', root).replace('@USER@', user).replace('@HOME_DIR@', home)
     (Path(output) / name).write_text(text)
 PY
 systemd-analyze verify "$task_tmp/stepik-daily-bot.service" "$task_tmp/stepik-daily-bot.timer"

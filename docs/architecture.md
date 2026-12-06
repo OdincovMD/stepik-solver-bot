@@ -2,41 +2,41 @@
 
 ```text
 systemd timer (optional)
-  → daily.py
+  → application.daily
     → reconcile saved writes
-    → audit.py: complete read-only course/profile inventory
-    → bot.py: fresh access/progress/history checks
+    → application.inventory: complete read-only course/profile inventory
+    → application.solving: fresh access/progress/history checks
       → Groq HTTPS chat/completions (strict JSON)
       → validate reply locally
       → Stepik attempt / submission / verdict / progress
       → fsync journal and count confirmed new successes
 ```
 
-`stepik.py` authenticates using the installation owner's OAuth application,
+`integrations.stepik` authenticates using the installation owner's OAuth application,
 validates account identity, and records timing without URLs containing IDs or
 response bodies. An explicit read-only flag rejects attempt/submission writes.
 OAuth token acquisition itself is an authentication POST.
 
-`audit.py` stores account/scope/parameter-bound SQLite checkpoints. History pages
+`application.inventory` stores account/scope/parameter-bound SQLite checkpoints. History pages
 and sections can be resumed. Changed manifests or history anchors trigger the
 necessary refresh; cache absence never proves that a step is new. API errors
 are separate from expected exclusions. A choice audit covers all accessible
 sections for that profile and cannot authorize other task types.
 
-`groq_solver.py` is pinned to `openai/gpt-oss-120b` and the official HTTPS endpoint.
+`integrations.llm.groq` is pinned to `openai/gpt-oss-120b` and the official HTTPS endpoint.
 It uses strict JSON Schema, medium reasoning, a 4096-token completion budget and
 no streaming. It bounds 429 Retry-After waiting and rejects truncated/invalid
 outputs. Task input is bounded to 24000 UTF-8 bytes. No SDK or local weights are
 needed. Provider metadata and prompt version form the model binding; a remote
 weights SHA cannot be verified.
 
-`bot.py` rechecks fresh Stepik progress/history before creating an attempt and
+`application.solving` rechecks fresh Stepik progress/history before creating an attempt and
 again before submitting. `sending` plus the reply is persisted before POST.
 Uncertain writes are reconciled via GET without blind replay. Only a new,
 owned `correct` with full score, passed progress and consistent server time enters
 the UTC-day count. Failed and pending results do not count.
 
-`daily.py` starts with reconcile, audits a course, and passes its exact report to
+`application.daily` starts with reconcile, audits a course, and passes its exact report to
 the write worker. Every child has a random run ID and a unique report. The parent
 checks mode/account/day/course/timestamps and exit status. Missing worker output
 is an error; shared `latest` files do not determine the current child's outcome.
@@ -53,3 +53,17 @@ Neither policy nor transport imports the solver, Stepik or model adapters.
 The notification poller and deadline watchdog are scheduled independently; their
 failure cannot change solving or grading. Whole-host failure needs an external
 monitor and is not detectable reliably from that same host.
+
+## Source boundaries
+
+All modules live under the installed `stepik_solver` namespace. The
+[development guide](development.md) maps modules to responsibilities. Domain
+rules import only the standard library and other domain/shared modules. They do
+not create clients, parse CLI arguments or read private files. Application
+scenarios coordinate those rules with explicit API/model objects and storage.
+CLI modules construct adapters and handle terminal interaction. Importing the
+package or asking for help makes no network requests.
+
+Notifications retain their own policy, ports, outbox and read-only source;
+`integrations.telegram` implements the delivery port. They never import solving,
+Stepik or LLM clients. Shared journal queries live in `domain.reporting`.

@@ -20,8 +20,8 @@ Python 3.11+, POSIX-система (рекомендуется Linux) и мод�
 git clone https://github.com/OdincovMD/stepik-solver-bot.git
 cd stepik-solver-bot
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python configure.py
+.venv/bin/python -m pip install .
+.venv/bin/stepik-solver setup
 ```
 
 Мастер скрывает ввод ключей, проверяет аккаунт и доступ к модели. Конфиг и ключ
@@ -32,8 +32,8 @@ Stepik и не включает таймер.
 Начните с чтения одного собственного курса, заменив COURSE_ID его числовым ID:
 
 ```bash
-.venv/bin/python bot.py --check-account
-.venv/bin/python bot.py --dry-run --course-id COURSE_ID --task-type choice
+.venv/bin/stepik-solver bot --check-account
+.venv/bin/stepik-solver bot --dry-run --course-id COURSE_ID --task-type choice
 ```
 
 Кандидат ещё не означает решаемую задачу. Дальше — одна проба, ваша визуальная
@@ -54,6 +54,11 @@ Stepik и не включает таймер.
 запуска, вечерняя проверка недобора/пропущенного запуска и очередь повторной доставки.
 Используется ваш собственный Telegram-бот; токен вводится скрыто на вашей машине.
 
-Для разработки: `python3 -m unittest discover -s tests -q`.
+Код — в `src/stepik_solver/`, тесты разделены на `unit`, `integration` и общие
+искусственные данные `support`. Шаблоны служб — в `deploy/systemd/`. Все команды
+доступны через `stepik-solver` или `python -m stepik_solver` после установки пакета.
+[Карта модулей и переход со старой установки](docs/development.md).
+
+Для разработки: `.venv/bin/python -m unittest discover -s tests -t . -q`.
 Инструкции для разработчика — [docs/README.md](docs/README.md).
 Лицензия [MIT](LICENSE).
