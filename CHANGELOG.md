@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional local public dashboard export with a separate read-only timer,
+  strict result allowlist and no Stepik/LLM/network activity.
+
 - Remove the unused Healthchecks backend and provider switch; keep existing Tuna
   settings and delivery records compatible.
 - Accept Tuna's live HTTP 201 Created heartbeat acknowledgement while rejecting error bodies.

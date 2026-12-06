@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the public Stepik summary every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+Unit=stepik-dashboard.service
+
+[Install]
+WantedBy=timers.target

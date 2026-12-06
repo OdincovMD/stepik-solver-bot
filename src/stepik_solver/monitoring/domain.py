@@ -32,3 +32,27 @@ def tuna_goal_stage(facts, *, now, deadline_utc):
     if not complete:
         return "waiting" if now < due else "missing"
     return "early" if now < due else "due"
+
+
+def public_summary(facts, *, now, deadline_utc="18:00"):
+    """Explicit public allowlist. No account IDs, raw reasons, answers or URLs."""
+    stage = tuna_goal_stage(facts, now=now, deadline_utc=deadline_utc)
+    if facts.source_error:
+        state = "unknown"
+    elif facts.unresolved:
+        state = "unresolved"
+    elif facts.running:
+        state = "running"
+    elif stage in {"early", "due"}:
+        state = "complete"
+    elif facts.has_report and facts.reason not in {"target_reached", "target_already_reached"}:
+        state = "error" if facts.accepted >= facts.target else "shortfall"
+    else:
+        state = "pending" if stage == "waiting" else "shortfall"
+    known = not facts.source_error
+    return {"version": 1, "checked_at": now.isoformat(), "utc_day": now.date().isoformat(),
+            "target": facts.target, "accepted": facts.accepted if known else None,
+            "submissions": facts.submissions if known else None,
+            "shortfall": max(0, facts.target - facts.accepted) if known else None,
+            "unresolved": facts.unresolved if known else None, "has_report": facts.has_report,
+            "goal_state": state}

@@ -11,6 +11,7 @@
 - [Локальная модель](local-model.md) — необязательная совместимость с уже работающим сервисом.
 - [Диагностика](diagnostics.md) — doctor без отправок, генерации и изменения состояния.
 - [Tuna Мониторы](tuna-monitoring.md) — внешние email-тревоги на «Профи» без VPS.
+- [Публичная сводка для дашборда](dashboard.md) — локальный экспорт без ключей и API-запросов.
 - [Telegram-оповещения](telegram.md) — независимый итог дня, очередь доставки и сторож недобора.
 - [Разработка](../CONTRIBUTING.md), [безопасность](../SECURITY.md), [изменения](../CHANGELOG.md).
 
@@ -67,7 +68,7 @@ model binding требует новых живых проб. Удалённый 
 .venv/bin/python -m unittest discover -s tests -t . -q
 .venv/bin/python scripts/package.py --check
 bash -n scripts/install-systemd.sh
-bash -n scripts/install-notifications.sh scripts/install-monitor.sh
+bash -n scripts/install-notifications.sh scripts/install-monitor.sh scripts/install-dashboard.sh
 ```
 
 CI выполняет офлайн-проверки. Его успех не означает живую проверку чужого аккаунта,

@@ -1,0 +1,20 @@
+[Unit]
+Description=Export a public read-only Stepik daily summary
+ConditionPathExists=@HOME_DIR@/.config/stepik-daily-bot/stepik.env
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@PROJECT_DIR@
+ExecStart="@PROJECT_DIR@/.venv/bin/python" -m stepik_solver monitor --export-status /run/stepik-dashboard/status.json
+RuntimeDirectory=stepik-dashboard
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=20s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/run/stepik-dashboard
+RestrictAddressFamilies=AF_UNIX

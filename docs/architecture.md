@@ -88,3 +88,9 @@ both stages and retain their existing account/target/settings binding.
 `integrations.tuna_monitors` owns HTTPS and exact ACK validation. It uses only
 private signal URLs, without the account key or tunnel control.
 See [Tuna monitoring](tuna-monitoring.md) for owner setup and live tests.
+
+The optional public dashboard export is separate from network heartbeats.
+`monitoring.domain.public_summary` defines its allowlist and result policy;
+`monitoring.dashboard` reads local DayFacts and atomically publishes the public
+snapshot. The HTTP dashboard consumes only that snapshot; it never imports the
+solver or reads credentials. Its independent timer cannot authorize submissions.
