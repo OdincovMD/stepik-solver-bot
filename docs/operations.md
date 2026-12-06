@@ -4,6 +4,12 @@ All commands assume the project directory and its `.venv`. Default configuration
 is per-user; runtime credentials, model keys, state and reports are outside Git.
 Do not delete `progress.json` or checkpoint SQLite files during an update.
 
+## Quick diagnosis
+
+Use `.venv/bin/stepik-solver doctor` or `doctor --offline --json` for independent
+safe checks. See [diagnostics](diagnostics.md). Optional
+[external monitoring](external-monitoring.md) detects missing signals without a VPS.
+
 ## Inspect a day without submitting
 
 Replace DAY with an ISO UTC date, for example YYYY-MM-DD:

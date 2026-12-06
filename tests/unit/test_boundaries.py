@@ -41,3 +41,13 @@ class BoundaryTests(unittest.TestCase):
                 continue
             for name in imports(path):
                 self.assertFalse(name.startswith('stepik_solver.cli'), str(path))
+
+    def test_external_monitor_cannot_invoke_solver_stepik_or_model(self):
+        forbidden = ('stepik_solver.application.solving', 'stepik_solver.application.daily',
+                     'stepik_solver.integrations.stepik', 'stepik_solver.integrations.llm',
+                     'stepik_solver.cli')
+        for path in [*(PACKAGE / 'monitoring').glob('*.py'), PACKAGE / 'integrations/healthchecks.py']:
+            for name in imports(path):
+                self.assertFalse(name.startswith(forbidden), str(path))
+        for name in imports(PACKAGE / 'monitoring/domain.py'):
+            self.assertEqual(name, 'datetime')

@@ -1,5 +1,12 @@
 # Security and privacy
 
+External monitor Ping URLs are secrets: anyone with one can spoof a health signal.
+Store them only in the private `monitor.json`, enter them through hidden local
+input, and never paste them in issues, logs or chat. External monitoring sends
+empty HTTPS requests; it does not transmit Stepik/Groq/Telegram credentials,
+tasks, answers or private reports. Diagnostic output omits raw exceptions and
+private values; diagnostics never send test messages or health pings.
+
 Each user supplies their own Stepik OAuth application and Groq key. The software
 has no shared credentials, hosted inference proxy or central account. Model task
 text is sent to Groq as part of normal inference.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add read-only doctor diagnostics with safe output and independent failure checks.
+- Add optional external host/daily-goal monitoring through Healthchecks without a VPS.
+
 - Move runtime into an installable `src/stepik_solver` package with a unified CLI.
 - Separate domain rules, application scenarios, adapters and persistence.
 - Group systemd templates and split tests into unit/integration/shared fixtures.

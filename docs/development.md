@@ -65,6 +65,8 @@ so neither worker discovery nor imports depend on a loose script beside a module
 | `configure_telegram.py` | `stepik-solver configure-telegram` |
 | `rotate_oauth.py` | `stepik-solver rotate-oauth` |
 | `notify.py` | `stepik-solver notify` |
+| New diagnostic | `stepik-solver doctor` |
+| External monitor | `stepik-solver monitor` / `configure-monitor` |
 
 Existing arguments follow the command unchanged. Within the same environment,
 `python -m stepik_solver COMMAND` is equivalent. Old flat-script imports are no

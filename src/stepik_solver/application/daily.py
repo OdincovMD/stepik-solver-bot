@@ -1,17 +1,16 @@
 import json
-import stat
 import subprocess
 import sys
 import time
 import uuid
 from pathlib import Path
 
-from stepik_solver.domain.answers import SUPPORTED
 from stepik_solver.domain.inventory import validate_inventory
 from stepik_solver.domain.progress import can_start as allowed_to_start
 from stepik_solver.domain.progress import count_today, daily_authorized, full_score
 from stepik_solver.infrastructure.config import DEFAULT_ENV
 from stepik_solver.infrastructure.journal import load_state, save_state, state_lock
+from stepik_solver.infrastructure.plans import read_plan as read_plan
 from stepik_solver.infrastructure.reports import run_report_path
 from stepik_solver.integrations.stepik import Stepik, is_solved
 from stepik_solver.shared.clock import parse_time, utcnow
@@ -84,16 +83,6 @@ def authorize(api, model, state_path, plan_path, expected, target, task_types, p
         save_state(state_path, state)
         return {"authorized": True, "target": target, "verified_proofs": len(proofs),
                 "task_types": sorted(task_types), "preferred_courses": preferred}
-
-def read_plan(path):
-    path = Path(path)
-    if path.is_symlink() or stat.S_IMODE(path.stat().st_mode) & 0o077:
-        raise ValueError("daily_plan_must_be_private")
-    plan = json.loads(path.read_text())
-    if (plan.get("version") != 1 or plan.get("scope_policy") != "own_enrolled_courses"
-            or not plan.get("task_types") or not set(plan["task_types"]) <= SUPPORTED):
-        raise ValueError("invalid_daily_plan")
-    return plan
 
 def run_daily(api, model, state_path, plan, expected, target, env_file=DEFAULT_ENV,
               max_runtime=39600, max_candidates=100, child=None):

@@ -32,4 +32,4 @@ jobs:
           python scripts/package.py --check
           python -m build --wheel
       - name: Shell syntax
-        run: bash -n scripts/install-systemd.sh scripts/install-notifications.sh
+        run: bash -n scripts/install-systemd.sh scripts/install-notifications.sh scripts/install-monitor.sh

@@ -8,7 +8,7 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests -t . -q
 .venv/bin/python scripts/package.py --check
 .venv/bin/python -m build --wheel
-bash -n scripts/install-systemd.sh scripts/install-notifications.sh
+bash -n scripts/install-systemd.sh scripts/install-notifications.sh scripts/install-monitor.sh
 ```
 
 Tests must use synthetic tasks, credentials and transports. CI must never need

@@ -62,3 +62,7 @@ Stepik и не включает таймер.
 Для разработки: `.venv/bin/python -m unittest discover -s tests -t . -q`.
 Инструкции для разработчика — [docs/README.md](docs/README.md).
 Лицензия [MIT](LICENSE).
+
+Диагностика одной командой: `.venv/bin/stepik-solver doctor`.
+[Внешний контроль](docs/external-monitoring.md) предупреждает о пропаже сигналов
+с Pi и недоборе дневной цели без собственного VPS.

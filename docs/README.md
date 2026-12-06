@@ -9,6 +9,8 @@
 - [Эксплуатация](operations.md) — таймер, диагностика, восстановление, смена credentials.
 - [Архитектура](architecture.md) — компоненты, авторизация, checkpoints и ограничения.
 - [Локальная модель](local-model.md) — необязательная совместимость с уже работающим сервисом.
+- [Диагностика](diagnostics.md) — doctor без отправок, генерации и изменения состояния.
+- [Внешний контроль без VPS](external-monitoring.md) — heartbeat и дневная цель через Healthchecks.
 - [Telegram-оповещения](telegram.md) — независимый итог дня, очередь доставки и сторож недобора.
 - [Разработка](../CONTRIBUTING.md), [безопасность](../SECURITY.md), [изменения](../CHANGELOG.md).
 
@@ -52,6 +54,7 @@ model binding требует новых живых проб. Удалённый 
 | `integrations/` | Клиенты Stepik, LLM и Telegram |
 | `infrastructure/` | Приватный конфиг, WAL/state, SQLite checkpoints и worker reports |
 | `notifications/` | Независимые правила оповещений, read-only источник и outbox |
+| `monitoring/` | Независимые внешние сигналы: чистая политика, конфигурация и отправка |
 | `cli/` | Аргументы, интерактивный ввод и сборка зависимостей |
 | `shared/` | UTC, безопасные коды ошибок и стабильный digest |
 | `deploy/systemd/` | Все шаблоны служб и таймеров |
@@ -64,7 +67,7 @@ model binding требует новых живых проб. Удалённый 
 .venv/bin/python -m unittest discover -s tests -t . -q
 .venv/bin/python scripts/package.py --check
 bash -n scripts/install-systemd.sh
-bash -n scripts/install-notifications.sh
+bash -n scripts/install-notifications.sh scripts/install-monitor.sh
 ```
 
 CI выполняет офлайн-проверки. Его успех не означает живую проверку чужого аккаунта,

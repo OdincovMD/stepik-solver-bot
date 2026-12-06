@@ -67,3 +67,19 @@ package or asking for help makes no network requests.
 Notifications retain their own policy, ports, outbox and read-only source;
 `integrations.telegram` implements the delivery port. They never import solving,
 Stepik or LLM clients. Shared journal queries live in `domain.reporting`.
+
+
+## Diagnostics and external monitoring
+
+`application.diagnostics` runs independent read-only probes and collects safe
+`domain.diagnostics.Check` results. Filesystem/client probes live in
+`infrastructure.diagnostics`; CLI only formats them. Diagnostics do not generate
+model completions, send alerts, mutate journals or control services.
+
+`monitoring.domain` evaluates the last due UTC-day goal using safe DayFacts.
+`monitoring.application` reads those facts and sends independent empty host/goal
+pulses through its PingSender port. `integrations.healthchecks` owns HTTPS and
+exact ACK validation. A separate timer runs this flow even if the solver or
+Telegram poller fails. The external service detects missing signals when Pi itself
+is offline. OAuth/model/Telegram credentials are never sent to that service.
+See [external monitoring](external-monitoring.md) for owner setup and live tests.
