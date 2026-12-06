@@ -123,7 +123,11 @@ class TunaTests(unittest.TestCase):
         self.assertFalse(session.trust_env)
         self.assertFalse(session.kwargs['allow_redirects'])
         self.assertEqual(session.kwargs['params'], {'state': 'ping'})
-        for code, body in [(404, b'OK'), (302, b''), (200, b'<html>error</html>'), (200, b'{"error":"missing"}')]:
+        # Live Tuna records a heartbeat event as HTTP 201 Created with an empty body.
+        response.status_code, response.content = 201, b''
+        sender.ping(HOST)
+        for code, body in [(404, b'OK'), (302, b''), (200, b'<html>error</html>'),
+                           (200, b'{"error":"missing"}'), (201, b'{"error":"missing"}')]:
             response.status_code, response.content = code, body
             with self.subTest(code=code, body=body), self.assertRaises(PingError): sender.ping(HOST)
         with self.assertRaises(PingError): sender.ping(HOST, failure=True)

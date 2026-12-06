@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept Tuna's live HTTP 201 Created heartbeat acknowledgement while rejecting error bodies.
+
 - Add Tuna monitoring with private signal URLs, current-day-only goal proofs and separate early/deadline delivery markers.
 
 - Add read-only doctor diagnostics with safe output and independent failure checks.

@@ -27,7 +27,7 @@ class TunaMonitors:
         try:
             # Do not accept an error page or an arbitrary JSON envelope as a ping ACK.
             body = response.content.strip()
-            if response.status_code not in {200, 204} or body not in {b"", b"OK", b"ok"}:
+            if response.status_code not in {200, 201, 204} or body not in {b"", b"OK", b"ok"}:
                 raise PingError("tuna_ping_not_acknowledged")
         finally:
             response.close()
