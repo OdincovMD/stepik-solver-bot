@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Tuna monitoring with private signal URLs, current-day-only goal proofs and separate early/deadline delivery markers.
+
 - Add read-only doctor diagnostics with safe output and independent failure checks.
 - Add optional external host/daily-goal monitoring through Healthchecks without a VPS.
 

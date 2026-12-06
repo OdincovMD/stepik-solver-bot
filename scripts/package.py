@@ -34,6 +34,7 @@ FILES = [
     'docs/local-model.md',
     'docs/operations.md',
     'docs/telegram.md',
+    'docs/tuna-monitoring.md',
     'pyproject.toml',
     'scripts/install-monitor.sh',
     'scripts/install-notifications.sh',
@@ -85,11 +86,13 @@ FILES = [
     'src/stepik_solver/integrations/stepik.py',
     'src/stepik_solver/integrations/systemd.py',
     'src/stepik_solver/integrations/telegram.py',
+    'src/stepik_solver/integrations/tuna_monitors.py',
     'src/stepik_solver/monitoring/__init__.py',
     'src/stepik_solver/monitoring/application.py',
     'src/stepik_solver/monitoring/configuration.py',
     'src/stepik_solver/monitoring/domain.py',
     'src/stepik_solver/monitoring/ports.py',
+    'src/stepik_solver/monitoring/tuna.py',
     'src/stepik_solver/notifications/__init__.py',
     'src/stepik_solver/notifications/application.py',
     'src/stepik_solver/notifications/configuration.py',
@@ -121,9 +124,10 @@ FILES = [
     'tests/unit/test_setup.py',
     'tests/unit/test_solving.py',
     'tests/unit/test_telegram.py',
+    'tests/unit/test_tuna_monitors.py',
 ]
 OUTPUT = ROOT / "dist/stepik-solver-bot.zip"
-SECRET_PATTERN = re.compile(rb"gsk_[A-Za-z0-9_-]{20,}|llm_[A-Za-z0-9_-]{32,}|[1-9][0-9]{5,19}:[A-Za-z0-9_-]{20,128}|https://hc-ping\.com/[0-9a-f]{8}-[0-9a-f-]{27}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----")
+SECRET_PATTERN = re.compile(rb"gsk_[A-Za-z0-9_-]{20,}|llm_[A-Za-z0-9_-]{32,}|[1-9][0-9]{5,19}:[A-Za-z0-9_-]{20,128}|https://monitor\.tuna\.am/[A-Za-z0-9_-]{16,128}|https://hc-ping\.com/[0-9a-f]{8}-[0-9a-f-]{27}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----")
 
 
 def sources():

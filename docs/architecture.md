@@ -83,3 +83,10 @@ exact ACK validation. A separate timer runs this flow even if the solver or
 Telegram poller fails. The external service detects missing signals when Pi itself
 is offline. OAuth/model/Telegram credentials are never sent to that service.
 See [external monitoring](external-monitoring.md) for owner setup and live tests.
+
+
+`monitoring.tuna` uses a daily Cron heartbeat instead of Healthchecks failure
+pulses. It only emits a daily ping for a genuine current-day target; an early
+proof is followed by a fresh deadline proof. Private delivery markers deduplicate
+both stages. The transport is isolated in `integrations.tuna_monitors` and uses
+only private signal URLs, without the account key or tunnel control.

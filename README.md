@@ -91,3 +91,6 @@ keys. See [CONTRIBUTING](CONTRIBUTING.md), [SECURITY](SECURITY.md), and
 
 Read-only health checks: `.venv/bin/stepik-solver doctor` ([guide](docs/diagnostics.md)).
 Optional [external host/daily monitoring](docs/external-monitoring.md) works without a VPS.
+
+Existing Tuna users can use the [Tuna monitoring provider](docs/tuna-monitoring.md)
+with external email alerts and no VPS.

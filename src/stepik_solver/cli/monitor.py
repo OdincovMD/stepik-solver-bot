@@ -5,8 +5,10 @@ from pathlib import Path
 
 from stepik_solver.infrastructure.config import DEFAULT_ENV, DEFAULT_STATE, read_env
 from stepik_solver.integrations.healthchecks import Healthchecks
+from stepik_solver.integrations.tuna_monitors import TunaMonitors
 from stepik_solver.monitoring.application import run
 from stepik_solver.monitoring.configuration import DEFAULT_MONITOR, load_settings
+from stepik_solver.monitoring.tuna import run as run_tuna
 from stepik_solver.shared.clock import utcnow
 
 
@@ -21,14 +23,18 @@ def main():
     try:
         settings = load_settings(args.settings)
         if args.check:
-            print(json.dumps({"configured": True, "provider": "healthchecks", "pings_sent": 0}))
+            print(json.dumps({"configured": True, "provider": settings["provider"], "pings_sent": 0}))
             return 0
         values = read_env(args.env_file)
-        result = run(settings, Path(values.get("STATE_DIR", str(DEFAULT_STATE))),
+        execute = run_tuna if settings["provider"] == "tuna" else run
+        sender = TunaMonitors if settings["provider"] == "tuna" else Healthchecks
+        result = execute(settings, Path(values.get("STATE_DIR", str(DEFAULT_STATE))),
             int(values["STEPIK_EXPECTED_USER_ID"]), int(values.get("DAILY_TARGET", "25")),
-            Healthchecks(settings.get("proxy_url")), now=utcnow())
+            sender(settings.get("proxy_url")), now=utcnow())
         # Keep settings digest private; it is only an installation proof.
         print(json.dumps({k: v for k, v in result.items() if k != "settings_digest"}))
+        if settings["provider"] == "tuna" and result["host"]["status"] == "ok" and result["daily"]["status"] == "waiting":
+            return 2
         return 0 if all(result[k]["status"] == "ok" for k in ["host", "daily"]) else 1
     except Exception:
         print("monitor_error: check_private_settings_or_connectivity")

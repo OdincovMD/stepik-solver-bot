@@ -10,6 +10,7 @@
 - [Архитектура](architecture.md) — компоненты, авторизация, checkpoints и ограничения.
 - [Локальная модель](local-model.md) — необязательная совместимость с уже работающим сервисом.
 - [Диагностика](diagnostics.md) — doctor без отправок, генерации и изменения состояния.
+- [Tuna Мониторы](tuna-monitoring.md) — внешние email-тревоги на «Профи» без VPS.
 - [Внешний контроль без VPS](external-monitoring.md) — heartbeat и дневная цель через Healthchecks.
 - [Telegram-оповещения](telegram.md) — независимый итог дня, очередь доставки и сторож недобора.
 - [Разработка](../CONTRIBUTING.md), [безопасность](../SECURITY.md), [изменения](../CHANGELOG.md).

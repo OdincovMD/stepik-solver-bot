@@ -46,7 +46,7 @@ class BoundaryTests(unittest.TestCase):
         forbidden = ('stepik_solver.application.solving', 'stepik_solver.application.daily',
                      'stepik_solver.integrations.stepik', 'stepik_solver.integrations.llm',
                      'stepik_solver.cli')
-        for path in [*(PACKAGE / 'monitoring').glob('*.py'), PACKAGE / 'integrations/healthchecks.py']:
+        for path in [*(PACKAGE / 'monitoring').glob('*.py'), PACKAGE / 'integrations/healthchecks.py', PACKAGE / 'integrations/tuna_monitors.py']:
             for name in imports(path):
                 self.assertFalse(name.startswith(forbidden), str(path))
         for name in imports(PACKAGE / 'monitoring/domain.py'):
