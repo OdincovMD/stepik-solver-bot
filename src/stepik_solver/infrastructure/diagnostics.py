@@ -196,7 +196,7 @@ def probes(env_file, *, now, offline=False, telegram_settings=DEFAULT_SETTINGS,
         age = (now - parse_time(status["checked_at"])).total_seconds()
         good = (status.get("settings_digest") == digest(settings) and 0 <= age < 600
                 and all(status.get(k, {}).get("status") == "ok" for k in ["host", "daily"]))
-        if (settings["provider"] == "tuna" and status.get("settings_digest") == digest(settings)
+        if (status.get("settings_digest") == digest(settings)
                 and 0 <= age < 600 and status.get("host", {}).get("status") == "ok"
                 and status.get("daily", {}).get("status") == "waiting"):
             return check("external_monitor", "ok", "external_host_current_daily_confirmation_not_due")

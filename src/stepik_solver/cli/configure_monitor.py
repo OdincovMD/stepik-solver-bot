@@ -1,4 +1,4 @@
-"""Save your own external-monitor URLs with hidden input. No pings or timer changes."""
+"""Save your own Tuna monitor URLs with hidden input. No pings or timer changes."""
 import argparse
 import getpass
 import json
@@ -16,7 +16,6 @@ def main():
     parser.add_argument("--settings", type=Path, default=DEFAULT_MONITOR)
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV)
     parser.add_argument("--deadline-utc", default="18:00")
-    parser.add_argument("--provider", choices=["healthchecks", "tuna"], default="healthchecks")
     parser.add_argument("--use-llm-proxy", action="store_true")
     args = parser.parse_args()
     try:
@@ -26,7 +25,7 @@ def main():
             print("monitor_configuration_error: existing_settings_preserved")
             return 1
         warnings.simplefilter("error", getpass.GetPassWarning)
-        settings = {"version": 1, "provider": args.provider,
+        settings = {"version": 1, "provider": "tuna",
             "host_ping_url": getpass.getpass("Host check Ping URL (hidden): ").strip(),
             "daily_ping_url": getpass.getpass("Daily goal check Ping URL (hidden): ").strip(),
             "enabled_from": utcnow().date().isoformat(), "deadline_utc": args.deadline_utc}

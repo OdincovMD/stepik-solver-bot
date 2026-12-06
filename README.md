@@ -90,7 +90,5 @@ keys. See [CONTRIBUTING](CONTRIBUTING.md), [SECURITY](SECURITY.md), and
 [CHANGELOG](CHANGELOG.md). Licensed under [MIT](LICENSE).
 
 Read-only health checks: `.venv/bin/stepik-solver doctor` ([guide](docs/diagnostics.md)).
-Optional [external host/daily monitoring](docs/external-monitoring.md) works without a VPS.
-
-Existing Tuna users can use the [Tuna monitoring provider](docs/tuna-monitoring.md)
-with external email alerts and no VPS.
+Optional [Tuna monitoring](docs/tuna-monitoring.md) detects missing host signals
+and unconfirmed daily goals, with external email alerts and no VPS.

@@ -1,4 +1,4 @@
-"""The external monitor only receives empty liveness/success/failure pulses."""
+"""The external monitor only receives liveness or confirmed-success pulses."""
 from typing import Protocol
 
 
@@ -7,4 +7,4 @@ class PingError(ValueError):
 
 
 class PingSender(Protocol):
-    def ping(self, url: str, *, failure: bool = False) -> None: ...
+    def ping(self, url: str) -> None: ...

@@ -8,7 +8,7 @@ Do not delete `progress.json` or checkpoint SQLite files during an update.
 
 Use `.venv/bin/stepik-solver doctor` or `doctor --offline --json` for independent
 safe checks. See [diagnostics](diagnostics.md). Optional
-[external monitoring](external-monitoring.md) detects missing signals without a VPS.
+[Tuna monitoring](tuna-monitoring.md) detects missing signals without a VPS.
 
 ## Inspect a day without submitting
 

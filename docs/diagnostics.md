@@ -12,7 +12,7 @@ plan binding, today's journal result, Stepik OAuth identity, model availability,
 Telegram bot/chat identity, timers and recent delivery/monitoring status.
 
 It makes no answer/attempt POSTs, generates no model completion, sends no Telegram
-message or Healthchecks ping, controls no service and writes no report or state.
+message or external monitoring ping, controls no service and writes no report or state.
 OAuth token acquisition and Telegram identity methods use authentication/identity
 POSTs. They do not submit answers or deliver messages. `--offline` skips all
 network probes, including the loopback proxy probe; its success is local-only.

@@ -129,10 +129,9 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(result["checks"][1]["status"], "ok")
 
     def test_external_monitor_requires_recent_ack_bound_to_current_private_settings(self):
-        from uuid import UUID
-        settings = {"version": 1, "provider": "healthchecks", "deadline_utc": "18:00",
-            "enabled_from": "2026-12-06", "host_ping_url": 'https://hc-ping.com/' + str(UUID(int=20)),
-            "daily_ping_url": 'https://hc-ping.com/' + str(UUID(int=21))}
+        settings = {"version": 1, "provider": "tuna", "deadline_utc": "18:00",
+            "enabled_from": "2026-12-06", "host_ping_url": 'https://monitor.tuna.am/' + 'E' * 27,
+            "daily_ping_url": 'https://monitor.tuna.am/' + 'F' * 27}
         validate(settings)
         save_state(self.env.parent / 'monitor.json', settings)
         self.assertEqual(self.by_name(self.run_checks(), 'external_monitor')['code'], 'external_monitor_not_activated')

@@ -15,10 +15,8 @@ class TunaMonitors:
         self.session.trust_env = False
         self.proxy = {"https": proxy_url} if proxy_url else {}
 
-    def ping(self, url, *, failure=False):
-        validate_url(url, "tuna")
-        if failure:
-            raise PingError("tuna_heartbeat_failure_is_missing_signal")
+    def ping(self, url):
+        validate_url(url)
         try:
             response = self.session.get(url, params={"state": "ping"}, proxies=self.proxy,
                 timeout=(5, 10), allow_redirects=False)

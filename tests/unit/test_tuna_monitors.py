@@ -12,9 +12,9 @@ import requests
 
 from stepik_solver.cli import configure_monitor
 from stepik_solver.integrations.tuna_monitors import TunaMonitors
+from stepik_solver.monitoring.application import run
 from stepik_solver.monitoring.configuration import validate, validate_url
 from stepik_solver.monitoring.ports import PingError
-from stepik_solver.monitoring.tuna import run
 from stepik_solver.notifications.domain import DayFacts
 
 HOST = 'https://monitor.tuna.am/' + 'A' * 27
@@ -32,8 +32,7 @@ class TunaTests(unittest.TestCase):
         self.calls = []
         calls = self.calls
         class Sender:
-            def ping(self, url, *, failure=False):
-                assert failure is False
+            def ping(self, url):
                 calls.append(url)
         self.sender = Sender()
 
@@ -92,7 +91,7 @@ class TunaTests(unittest.TestCase):
 
     def test_hidden_setup_accepts_tuna_without_printing_urls_or_contacting_provider(self):
         path = self.root / 'config/monitor.json'
-        with patch('sys.argv', ['configure-monitor', '--provider', 'tuna', '--settings', str(path)]), \
+        with patch('sys.argv', ['configure-monitor', '--settings', str(path)]), \
              patch('sys.stdin.isatty', return_value=True), patch('getpass.getpass', side_effect=[HOST, DAILY]), \
              patch('sys.stdout', new_callable=io.StringIO) as output:
             self.assertEqual(configure_monitor.main(), 0)
@@ -104,8 +103,7 @@ class TunaTests(unittest.TestCase):
         self.assertEqual(validate(self.settings), self.settings)
         for url in [HOST + '?state=finish', HOST + '/slug/extra', HOST.replace('https:', 'http:'),
                     HOST.replace('monitor.tuna.am', 'evil.example')]:
-            with self.subTest(url=url), self.assertRaises(ValueError): validate_url(url, 'tuna')
-        with self.assertRaises(ValueError): validate_url(HOST)
+            with self.subTest(url=url), self.assertRaises(ValueError): validate_url(url)
 
     def test_transport_redacts_urls_avoids_redirects_and_rejects_non_acknowledgements(self):
         class Response:
@@ -130,7 +128,6 @@ class TunaTests(unittest.TestCase):
                            (200, b'{"error":"missing"}'), (201, b'{"error":"missing"}')]:
             response.status_code, response.content = code, body
             with self.subTest(code=code, body=body), self.assertRaises(PingError): sender.ping(HOST)
-        with self.assertRaises(PingError): sender.ping(HOST, failure=True)
         class Broken:
             def get(self, *a, **k): raise requests.ConnectionError(HOST)
         with self.assertRaises(PingError) as caught: TunaMonitors(session=Broken()).ping(HOST)

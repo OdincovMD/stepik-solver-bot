@@ -76,17 +76,15 @@ Stepik or LLM clients. Shared journal queries live in `domain.reporting`.
 `infrastructure.diagnostics`; CLI only formats them. Diagnostics do not generate
 model completions, send alerts, mutate journals or control services.
 
-`monitoring.domain` evaluates the last due UTC-day goal using safe DayFacts.
+`monitoring.domain` evaluates safe DayFacts and the current UTC-day deadline.
 `monitoring.application` reads those facts and sends independent empty host/goal
-pulses through its PingSender port. `integrations.healthchecks` owns HTTPS and
-exact ACK validation. A separate timer runs this flow even if the solver or
-Telegram poller fails. The external service detects missing signals when Pi itself
-is offline. OAuth/model/Telegram credentials are never sent to that service.
-See [external monitoring](external-monitoring.md) for owner setup and live tests.
+pulses through its PingSender port. A separate timer runs this flow even if the
+solver or Telegram poller fails. Tuna detects missing signals when Pi itself is
+offline. OAuth/model/Telegram credentials are never sent to that service.
 
-
-`monitoring.tuna` uses a daily Cron heartbeat instead of Healthchecks failure
-pulses. It only emits a daily ping for a genuine current-day target; an early
+A daily Cron heartbeat is emitted only for a genuine current-day target; an early
 proof is followed by a fresh deadline proof. Private delivery markers deduplicate
-both stages. The transport is isolated in `integrations.tuna_monitors` and uses
-only private signal URLs, without the account key or tunnel control.
+both stages and retain their existing account/target/settings binding.
+`integrations.tuna_monitors` owns HTTPS and exact ACK validation. It uses only
+private signal URLs, without the account key or tunnel control.
+See [Tuna monitoring](tuna-monitoring.md) for owner setup and live tests.

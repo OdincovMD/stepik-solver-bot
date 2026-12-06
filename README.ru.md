@@ -64,7 +64,5 @@ Stepik и не включает таймер.
 Лицензия [MIT](LICENSE).
 
 Диагностика одной командой: `.venv/bin/stepik-solver doctor`.
-[Внешний контроль](docs/external-monitoring.md) предупреждает о пропаже сигналов
+[Мониторы Tuna](docs/tuna-monitoring.md) предупреждают по email о пропаже сигналов
 с Pi и недоборе дневной цели без собственного VPS.
-
-Для существующего аккаунта Tuna: [настройка мониторов и email-тревог](docs/tuna-monitoring.md).

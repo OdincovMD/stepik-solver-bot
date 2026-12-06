@@ -26,9 +26,11 @@ src/stepik_solver/
 ├── integrations/
 │   ├── stepik.py        # OAuth, course/progress/history/submission HTTP
 │   ├── telegram.py      # Bot API delivery and nonce pairing
+│   ├── tuna_monitors.py # external heartbeat transport
 │   └── llm/             # Groq, existing local gateway, provider factory
 ├── infrastructure/      # config, atomic journal, checkpoints, bound reports
 ├── notifications/       # separate notification policy, ports, source, outbox
+├── monitoring/          # Tuna heartbeat policy, ports, configuration, scenario
 └── shared/              # UTC timestamps, safe errors, canonical digest
 
 deploy/systemd/          # all service/timer templates
