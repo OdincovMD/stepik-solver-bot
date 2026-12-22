@@ -282,10 +282,13 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                 if canary and model_digest and marker.get("account") == account and marker.get("model_digest") == model_digest:
                     report["stop_reason"] = "canary_already_verified"
                     return count_today(state, day)
-                if require_canary or trial or require_trial:
+                from stepik_solver.domain.model_routing import routing_authorized
+                routed_daily = (require_trial and not (canary or trial or require_canary)
+                                and routing_authorized(state, account, model_digest, target, task_types or SUPPORTED))
+                if (require_canary or trial or require_trial) and not routed_daily:
                     if marker.get("account") != account or marker.get("model_digest") != model_digest or not model_digest:
                         raise RuntimeError("verified_canary_required_for_this_model")
-                if require_trial:
+                if require_trial and not routed_daily:
                     tested = state.get("trial", {})
                     if tested.get("account") != account or tested.get("model_digest") != model_digest or len(tested.get("steps", {})) < 3:
                         raise RuntimeError("three_verified_trial_solutions_required")
@@ -442,6 +445,9 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                     else:
                         reply = validate_reply(step, attempt, solver.solve(step, attempt))
                     item["model_metrics"] = getattr(solver, "metrics", {})
+                    metrics = item['model_metrics']
+                    job.update(inference_provider=metrics.get('provider'), provider_model=metrics.get('model'),
+                               provider_model_digest=metrics.get('provider_model_digest', model_digest))
                     # The model can take minutes: recheck both the UTC boundary and live progress.
                     if not can_start(day, guard_seconds) or time.monotonic() - started >= max_runtime:
                         job.update(phase="failed", reason="time_limit_before_submission")
@@ -475,6 +481,9 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                 except (APIError, ValueError, KeyError, TypeError, TimeoutError) as exc:
                     if job is not None and job.get("phase") == "solving":
                         item["model_metrics"] = getattr(solver, "metrics", {})
+                        metrics = item['model_metrics']
+                        job.update(inference_provider=metrics.get('provider'), provider_model=metrics.get('model'),
+                                   provider_model_digest=metrics.get('provider_model_digest', model_digest))
                     item["reason"] = safe_error(exc)
                     if job is not None:
                         if job["phase"] == "sending":
@@ -490,7 +499,7 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                             break
                         job.update(phase="failed", reason=item["reason"])
                         save_state(state_path, state)
-                    if isinstance(exc, ValueError) and item["reason"].startswith(("groq_http_", "groq_rate_limit_", "groq_transport_", "groq_invalid_response", "cloudflare_http_", "cloudflare_transport_", "cloudflare_invalid_response")):
+                    if isinstance(exc, ValueError) and item["reason"].startswith(("routing_", "groq_http_", "groq_rate_limit_", "groq_transport_", "groq_invalid_response", "cloudflare_http_", "cloudflare_transport_", "cloudflare_invalid_response")):
                         report["stop_reason"] = "model_access_or_rate_limit"
                         break
                     if isinstance(exc, APIError) and exc.status in {401, 403, 429}:
@@ -525,6 +534,8 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
             report["elapsed_seconds"] = round(time.monotonic() - started, 3)
             report["stepik_api"] = api.metrics_snapshot() if hasattr(api, "metrics_snapshot") else {}
             report["model_seconds"] = round(sum(x.get("model_metrics", {}).get("wall_seconds", 0) for x in report["items"]), 6)
+            report['providers_used'] = sorted({x.get('model_metrics', {}).get('provider') for x in report['items']
+                                               if x.get('model_metrics', {}).get('provider') in {'cloudflare', 'groq', 'local'}})
             report["shortfall"] = max(0, target - report["accepted"])
             report["inventory_complete"] = dry_run and report["stop_reason"] == "inventory_exhausted" and not report["traversal_skips"] and not any(i.get("reason", "").endswith("_unavailable") or "_http_" in i.get("reason", "") for i in report["items"])
             report["candidate_days_upper_bound"] = report["candidates"] // target if report["inventory_complete"] else None

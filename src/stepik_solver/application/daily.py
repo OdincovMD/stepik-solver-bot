@@ -140,6 +140,7 @@ def run_daily(api, model, state_path, plan, expected, target, env_file=DEFAULT_E
         entry["stop_reason"] = data.get("stop_reason")
         entry["stepik_api"] = data.get("stepik_api", {})
         entry["model_seconds"] = data.get("model_seconds", 0)
+        entry['providers_used'] = data.get('providers_used', [])
         return entry["exit_code"], data, path
     with state_lock(root / "daily-run"):
         try:
@@ -225,6 +226,8 @@ def run_daily(api, model, state_path, plan, expected, target, env_file=DEFAULT_E
             report["unresolved_count"] = sum(j.get("phase") == "sending" for j in state["jobs"].values())
             report["finished_at"] = utcnow().isoformat()
             report["elapsed_seconds"] = round(time.monotonic() - started, 3)
+            report['providers_used'] = sorted({p for w in report['workers'] for p in w.get('providers_used', [])
+                                               if p in {'cloudflare', 'groq', 'local'}})
             if not report["submission_count_complete"]:
                 report["submissions_sent_known"] = report["submissions_sent"]
                 report["submissions_sent"] = None  # a crashed POST worker may have written; never claim zero

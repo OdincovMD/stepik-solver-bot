@@ -7,7 +7,7 @@ from stepik_solver.infrastructure.journal import save_state, state_lock
 from .delivery import dispatch
 from .domain import notification
 from .ports import MessageSender
-from .source import read_day
+from .source import read_day, read_model_events
 
 
 def run(settings, root, account, target, sender: MessageSender, *, now=None, running=False, watchdog=False):
@@ -25,6 +25,7 @@ def run(settings, root, account, target, sender: MessageSender, *, now=None, run
         event = notification(facts, deadline=now >= due)
         if event:
             events.append(event)
+    events.extend(read_model_events(root, today, account))
     folder = root / "notifications"
     with state_lock(folder):
         path = folder / "delivery.json"

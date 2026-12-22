@@ -2,6 +2,8 @@
 
 [English](README.md) · [Установка](docs/getting-started.md) · [Эксплуатация](docs/operations.md)
 
+[Cloudflare → Groq при лимите](docs/model-routing.md): приватные ключи и Telegram-оповещения об используемой модели.
+
 Лёгкий Python-бот для **собственных курсов Stepik**. По умолчанию цель — 25 новых
 правильных шагов в UTC-день. Учитываются только подтверждённые Stepik
 `correct`, `score=1` и пройденный шаг. Рекомендуемый профиль — `choice`.

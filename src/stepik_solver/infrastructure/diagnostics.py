@@ -114,6 +114,15 @@ def probes(env_file, *, now, offline=False, telegram_settings=DEFAULT_SETTINGS,
 
     def model():
         values = context["values"]
+        if values.get('LLM_PROVIDER') == 'priority':
+            from stepik_solver.integrations.llm.factory import configured_model
+            obj = configured_model(values, read_only=True)
+            identity = obj.preflight()
+            plan = context.get('plan')
+            if plan and identity.get('digest') != plan['model_digest']:
+                return check('model', 'error', 'model_binding_changed')
+            return check('model', 'ok', 'priority_authenticated_model_available',
+                         order=['cloudflare', 'groq'])
         if values.get("LLM_PROVIDER") == "cloudflare":
             from stepik_solver.integrations.llm.cloudflare import (
                 DEFAULT_CONFIG,

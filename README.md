@@ -2,6 +2,8 @@
 
 [Русский](README.ru.md) · [Setup](docs/getting-started.md) · [Operations](docs/operations.md) · [Architecture](docs/architecture.md)
 
+Optional [Cloudflare-first quota failover to Groq](docs/model-routing.md) with private keys and Telegram model notifications.
+
 A small Python CLI that audits **your own Stepik courses**, asks a language model
 for answers, and counts only newly solved steps confirmed by Stepik as
 `correct`, `score=1`, with passed progress.

@@ -1,5 +1,14 @@
 # Changelog
 
+## Cloudflare-first quota routing
+
+- Explicit Cloudflare → Groq failover on HTTP 429; persisted Retry-After/daily cooldowns.
+- Independent live-verified provider target days authorize the ordered policy;
+  native canary/trial/daily markers and global UTC budgets remain intact.
+- Actual provider/native digest in jobs and reports; Telegram selection/quota/switch
+  events with durable delivery and model names in the daily summary.
+- Private activation backups, GET-only setup checks and read-only routing diagnostics.
+
 ## Unreleased
 
 - Add an optional Cloudflare Workers AI adapter and non-activating catalog/smoke

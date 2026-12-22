@@ -1,5 +1,13 @@
 # Architecture
 
+Quota failover is a separate application policy: `application.model_routing`
+coordinates injected native adapters, pure `domain.model_routing` rules and the
+private `infrastructure.model_routing` store. It cannot submit Stepik answers.
+Only a typed definite provider quota rejection triggers another API. Native proof
+days are rechecked by `application.routing_authorization`; the composite policy
+has its own marker and digest, preserving native probes. The notification domain
+only reads fixed local provider events. See [routing operations](model-routing.md).
+
 ```text
 systemd timer (optional)
   → application.daily

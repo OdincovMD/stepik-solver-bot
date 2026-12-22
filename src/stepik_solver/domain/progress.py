@@ -1,10 +1,13 @@
 from stepik_solver.domain.answers import SUPPORTED
+from stepik_solver.domain.model_routing import routing_authorized
 
 
 def count_today(state, day):
     return sum(x.get("date") == day and x.get("verified") is True for x in state["solved"].values())
 
 def daily_authorized(state, account, model_digest, target, task_types):
+    if routing_authorized(state, account, model_digest, target, task_types or SUPPORTED):
+        return True
     marker = state.get("daily_authorization", {})
     return (marker.get("version") == 1 and marker.get("account") == account
             and marker.get("model_digest") == model_digest and marker.get("target") == target

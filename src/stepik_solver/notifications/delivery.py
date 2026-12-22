@@ -1,5 +1,5 @@
 """Durable notification delivery. Confirmed events deduplicate; lost ACKs may duplicate."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from stepik_solver.infrastructure.journal import save_state
 
@@ -9,9 +9,14 @@ from .ports import DeliveryError, MessageSender
 def dispatch(path, state, events, sender: MessageSender, chat_id, *, now):
     queued = state.setdefault("events", {})
     for event in events:
+        try:
+            date.fromisoformat(event.key.split(':', 1)[0])
+            daily_snapshot = True
+        except ValueError:
+            daily_snapshot = False
         # A recovered day supersedes an undelivered alarm about an earlier snapshot.
         for key, item in queued.items():
-            if key != event.key and key.split(":", 1)[0] == event.key.split(":", 1)[0] and item["status"] == "pending":
+            if daily_snapshot and key != event.key and key.split(":", 1)[0] == event.key.split(":", 1)[0] and item["status"] == "pending":
                 item["status"] = "superseded"
         queued.setdefault(event.key, {"text": event.text, "status": "pending", "attempts": 0})
         if queued[event.key]["status"] == "superseded":

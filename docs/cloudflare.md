@@ -60,3 +60,7 @@ Sources: [REST API](https://developers.cloudflare.com/workers-ai/get-started/res
 [OpenAI compatibility](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/),
 [model](https://developers.cloudflare.com/workers-ai/models/gpt-oss-120b/),
 [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+
+After both providers have demonstrated their own verified target day, an explicitly
+authorized [Cloudflare-first quota failover policy](model-routing.md) can retain
+Groq as a fallback. It has a separate policy binding and does not copy native probes.

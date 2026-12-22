@@ -7,6 +7,7 @@ from pathlib import Path
 
 import requests
 
+from stepik_solver.domain.model_routing import ProviderQuotaError
 from stepik_solver.integrations.llm.chat import PROMPT_VERSION, chat_reply, chat_request
 from stepik_solver.shared.serialization import digest
 
@@ -54,6 +55,15 @@ class CloudflareModel:
             raise ValueError('cloudflare_transport_failed') from None
         try:
             # Never replay a generation request on a timeout or 429: it can spend quota twice.
+            if response.status_code == 429:
+                try:
+                    error = response.json()
+                    daily = any(isinstance(row, dict) and row.get('code') == 3036
+                                for row in error.get('errors', []))
+                except (ValueError, AttributeError, TypeError):
+                    daily = False
+                raise ProviderQuotaError('cloudflare', 'cloudflare_http_429',
+                                         retry_after=response.headers.get('retry-after', 60), daily=daily)
             if response.status_code != 200:
                 raise ValueError('cloudflare_http_' + str(response.status_code))
             data = response.json()

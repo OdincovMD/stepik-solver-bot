@@ -14,6 +14,7 @@ class DayFacts:
     reason: str = ""
     running: bool = False
     source_error: str = ""
+    models: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -60,5 +61,7 @@ def notification(facts, *, deadline=False):
             lines += ["Процесс ещё работает; это проверка на установленный срок."]
         if facts.reason and facts.reason not in SUCCESS:
             lines += [f"Причина остановки: {facts.reason}"]
+        if facts.models:
+            lines += ['Использованы модели: ' + '; '.join(facts.models)]
     lines += ["Источник: подтверждения в локальном журнале бота."]
     return Event(key, "\n".join(lines))

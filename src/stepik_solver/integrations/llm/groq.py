@@ -9,6 +9,7 @@ from pathlib import Path
 
 import requests
 
+from stepik_solver.domain.model_routing import ProviderQuotaError
 from stepik_solver.integrations.llm.chat import PROMPT_VERSION, chat_reply, chat_request
 
 BASE = "https://api.groq.com/openai/v1"
@@ -66,7 +67,7 @@ class GroqModel:
                 delay = 10
             response.close()
             if waiting + delay > self.busy_seconds:
-                raise ValueError("groq_rate_limit_budget_exhausted")
+                raise ProviderQuotaError("groq", "groq_rate_limit_budget_exhausted", retry_after=delay)
             # Keep individual waits bounded without ignoring the provider's delay.
             remaining = delay
             while remaining:
