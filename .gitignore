@@ -34,3 +34,4 @@ source.zip
 build/
 *.egg-info/
 monitor.json
+cloudflare.json

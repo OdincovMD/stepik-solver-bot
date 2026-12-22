@@ -490,7 +490,7 @@ def run(api, solver, state_path, target=25, dry_run=True, *, max_submissions=100
                             break
                         job.update(phase="failed", reason=item["reason"])
                         save_state(state_path, state)
-                    if isinstance(exc, ValueError) and item["reason"].startswith(("groq_http_", "groq_rate_limit_", "groq_transport_", "groq_invalid_response")):
+                    if isinstance(exc, ValueError) and item["reason"].startswith(("groq_http_", "groq_rate_limit_", "groq_transport_", "groq_invalid_response", "cloudflare_http_", "cloudflare_transport_", "cloudflare_invalid_response")):
                         report["stop_reason"] = "model_access_or_rate_limit"
                         break
                     if isinstance(exc, APIError) and exc.status in {401, 403, 429}:

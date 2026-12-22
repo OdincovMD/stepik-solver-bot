@@ -114,6 +114,21 @@ def probes(env_file, *, now, offline=False, telegram_settings=DEFAULT_SETTINGS,
 
     def model():
         values = context["values"]
+        if values.get("LLM_PROVIDER") == "cloudflare":
+            from stepik_solver.integrations.llm.cloudflare import (
+                DEFAULT_CONFIG,
+                CloudflareModel,
+            )
+            from stepik_solver.integrations.llm.cloudflare import MODEL as CF_MODEL
+            obj = CloudflareModel(values.get("LLM_MODEL", CF_MODEL),
+                config_file=values.get("LLM_API_KEY_FILE", DEFAULT_CONFIG), base_url=values.get("LLM_BASE_URL"),
+                max_tokens=int(values.get("LLM_MAX_TOKENS", "4096")), proxy_url=values.get("LLM_PROXY_URL"),
+                session=DiagnosticSession(), timeout=15)
+            identity = obj.preflight()
+            plan = context.get("plan")
+            if plan and identity.get("digest") != plan["model_digest"]:
+                return check("model", "error", "model_binding_changed")
+            return check("model", "ok", "cloudflare_authenticated_model_available")
         if values.get("LLM_PROVIDER", "local") == "groq":
             obj = groq_factory(values.get("LLM_MODEL", MODEL), base_url=values.get("LLM_BASE_URL", BASE),
                 key_file=values.get("LLM_API_KEY_FILE"), max_tokens=int(values.get("LLM_MAX_TOKENS", "4096")),

@@ -14,6 +14,7 @@ COMMANDS = {
     "doctor": ("doctor", "Diagnose configuration, APIs, timers and today's result"),
     "monitor": ("monitor", "Send independent external host and daily-goal signals"),
     "configure-monitor": ("configure_monitor", "Configure external monitoring with hidden URLs"),
+    "configure-cloudflare": ("cloudflare", "Check Cloudflare credentials or run a synthetic smoke test"),
     "configure-groq": ("groq", "Validate or configure the model provider"),
     "configure-telegram": ("telegram", "Pair your private Telegram chat"),
     "rotate-oauth": ("oauth", "Validate or replace Stepik OAuth credentials"),

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add an optional Cloudflare Workers AI adapter and non-activating catalog/smoke
+  checks, with explicit provider binding and safe quota/transport failure handling.
+- Share the pure chat request/reply contract while preserving Groq prompt metadata.
+
 - Add an optional local public dashboard export with a separate read-only timer,
   strict result allowlist and no Stepik/LLM/network activity.
 

@@ -8,6 +8,7 @@
 - [Установка и первый запуск](getting-started.md) — свои ключи, read-only → canary → trial → daily.
 - [Эксплуатация](operations.md) — таймер, диагностика, восстановление, смена credentials.
 - [Архитектура](architecture.md) — компоненты, авторизация, checkpoints и ограничения.
+- [Cloudflare Workers AI](cloudflare.md) — отдельный адаптер и проверки до переключения провайдера.
 - [Локальная модель](local-model.md) — необязательная совместимость с уже работающим сервисом.
 - [Диагностика](diagnostics.md) — doctor без отправок, генерации и изменения состояния.
 - [Tuna Мониторы](tuna-monitoring.md) — внешние email-тревоги на «Профи» без VPS.

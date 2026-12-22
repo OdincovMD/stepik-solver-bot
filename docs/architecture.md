@@ -94,3 +94,9 @@ The optional public dashboard export is separate from network heartbeats.
 `monitoring.dashboard` reads local DayFacts and atomically publishes the public
 snapshot. The HTTP dashboard consumes only that snapshot; it never imports the
 solver or reads credentials. Its independent timer cannot authorize submissions.
+
+The optional `integrations.llm.cloudflare` adapter owns only Cloudflare transport,
+private account/token configuration and model discovery. `integrations.llm.chat`
+owns the shared pure request/reply contract; Groq's existing prompt version and
+binding stay unchanged. Provider identity remains distinct. Read-only setup checks
+cannot activate the daily workflow or transfer successful proof records.

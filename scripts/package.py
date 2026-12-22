@@ -31,6 +31,7 @@ FILES = [
     'docs/architecture.md',
     'docs/development.md',
     'docs/diagnostics.md',
+    'docs/cloudflare.md',
     'docs/dashboard.md',
     'docs/getting-started.md',
     'docs/local-model.md',
@@ -55,6 +56,7 @@ FILES = [
     'src/stepik_solver/application/verification.py',
     'src/stepik_solver/cli/__init__.py',
     'src/stepik_solver/cli/bot.py',
+    'src/stepik_solver/cli/cloudflare.py',
     'src/stepik_solver/cli/configure_monitor.py',
     'src/stepik_solver/cli/daily.py',
     'src/stepik_solver/cli/doctor.py',
@@ -83,6 +85,8 @@ FILES = [
     'src/stepik_solver/integrations/diagnostic_http.py',
     'src/stepik_solver/integrations/llm/__init__.py',
     'src/stepik_solver/integrations/llm/factory.py',
+    'src/stepik_solver/integrations/llm/chat.py',
+    'src/stepik_solver/integrations/llm/cloudflare.py',
     'src/stepik_solver/integrations/llm/groq.py',
     'src/stepik_solver/integrations/llm/local.py',
     'src/stepik_solver/integrations/stepik.py',
@@ -119,6 +123,7 @@ FILES = [
     'tests/unit/test_daily.py',
     'tests/unit/test_doctor.py',
     'tests/unit/test_groq.py',
+    'tests/unit/test_cloudflare.py',
     'tests/unit/test_inventory.py',
     'tests/unit/test_model_validation.py',
     'tests/unit/test_monitoring.py',
@@ -130,7 +135,7 @@ FILES = [
     'tests/unit/test_tuna_monitors.py',
 ]
 OUTPUT = ROOT / "dist/stepik-solver-bot.zip"
-SECRET_PATTERN = re.compile(rb"gsk_[A-Za-z0-9_-]{20,}|llm_[A-Za-z0-9_-]{32,}|[1-9][0-9]{5,19}:[A-Za-z0-9_-]{20,128}|https://monitor\.tuna\.am/[A-Za-z0-9_-]{16,128}|https://hc-ping\.com/[0-9a-f]{8}-[0-9a-f-]{27}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----")
+SECRET_PATTERN = re.compile(rb"gsk_[A-Za-z0-9_-]{20,}|cfut_[A-Za-z0-9_-]{20,}|llm_[A-Za-z0-9_-]{32,}|[1-9][0-9]{5,19}:[A-Za-z0-9_-]{20,128}|https://monitor\.tuna\.am/[A-Za-z0-9_-]{16,128}|https://hc-ping\.com/[0-9a-f]{8}-[0-9a-f-]{27}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----")
 
 
 def sources():
